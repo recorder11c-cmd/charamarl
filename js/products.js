@@ -63,6 +63,8 @@ window.CM_PRODUCTS = [
   { id:"cv_selfie_human_04", name:"Selfie...Human? 04 キャンバス", creator:"Selfie Bears", price:3300, kind:'キャンバスアート', img:"./img/t/canvas/a/selfie_human_04.webp", page:"./characters/canvas-selfie-bears.html?w=selfie_human_04&utm_source=charamarl_artist", gid:"ga9cac55d5a61" },
   { id:"cv_selfie_human_05", name:"Selfie...Human? 05 キャンバス", creator:"Selfie Bears", price:3300, kind:'キャンバスアート', img:"./img/t/canvas/a/selfie_human_05.webp", page:"./characters/canvas-selfie-bears.html?w=selfie_human_05&utm_source=charamarl_artist", gid:"gd972624d5f31" },
   { id:"cv_tosakamami_moni", name:"moni キャンバス", creator:"トサカマミ", price:3300, kind:'キャンバスアート', img:"./img/t/canvas/a/tosakamami_moni.webp", page:"./characters/canvas-tosakamami.html?w=tosakamami_moni&utm_source=charamarl_artist", gid:"g790db8ff45a3" },
+  { id:"cv_crazy_ukiyoe_1", name:"SIN CRAZY UKIYOE Ⅰ キャンバス", creator:"CRAZY", price:3300, kind:'キャンバスアート', img:"./img/t/canvas/a/crazy_ukiyoe_1.webp", page:"./characters/canvas-crazy.html?w=crazy_ukiyoe_1&utm_source=charamarl_artist", gid:"gfcfb08fa2348" },
+  { id:"cv_crazy_ukiyoe_2", name:"SIN CRAZY UKIYOE Ⅱ キャンバス", creator:"CRAZY", price:3300, kind:'キャンバスアート', img:"./img/t/canvas/a/crazy_ukiyoe_2.webp", page:"./characters/canvas-crazy.html?w=crazy_ukiyoe_2&utm_source=charamarl_artist", gid:"gb581b21de425" },
   // CANVAS ここまで
 ];
 
