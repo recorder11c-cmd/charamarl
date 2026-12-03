@@ -403,6 +403,7 @@
 <script defer src="/_vercel/insights/script.js"></script>
 <script src="/js/ga.js"></script>
 <script src="/js/products.js"></script>
+<script src="/js/like1000.js"></script>
 <script src="/js/protect.js"></script>
 <script src="/js/works_legacy.js"></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "CHARAMARL", "alternateName": "キャラマール", "url": "https://charamarl.com/", "logo": "https://charamarl.com/img/icon-512.png", "sameAs": ["https://x.com/charamarl", "https://www.instagram.com/charamarlinfo", "https://note.com/charamarl"]}</script>
@@ -1576,9 +1577,14 @@
   artOverlay.addEventListener('click',e=>{if(e.target===artOverlay)closeArt();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeArt();});
   function sendReact(id,type,op){
-    fetch('/api/react',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,type,op})})
+    const body={id,type,op};
+    // 作品へのいいねだけ、節目のお知らせの対象にする（計測に入れない端末は対象外）
+    let own=false;try{own=localStorage.getItem('cm_internal')==='1';}catch(e){}
+    if(type==='like'&&op==='add'&&!own)body.ms=1;
+    fetch('/api/react',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       .then(r=>r.ok?r.json():null)
-      .then(d=>{if(d&&typeof d.count==='number'){if(!artCounts)artCounts={};if(!artCounts[id])artCounts[id]={likes:0,saves:0};artCounts[id][type+'s']=d.count;if(curArt===id)renderArt();}})
+      .then(d=>{if(d&&d.milestone&&window.cmLike1000){const a=ARTWORKS[id]||{};cmLike1000.hit(d.milestone,{title:a.title||'',img:a.img||''});}
+        if(d&&typeof d.count==='number'){if(!artCounts)artCounts={};if(!artCounts[id])artCounts[id]={likes:0,saves:0};artCounts[id][type+'s']=d.count;if(curArt===id)renderArt();}})
       .catch(()=>{});
   }
   document.getElementById('aLike').addEventListener('click',()=>{

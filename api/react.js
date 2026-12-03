@@ -2,6 +2,8 @@
 // GET  /api/react            → 全作品のカウント { roar:{likes,saves}, ... }
 // GET  /api/react?id=roar    → 単品 { likes, saves }
 // POST /api/react {id, type:'like'|'save', op:'add'|'remove'} → { count }
+//   ms:1 を付けた作品へのいいねは、累計が節目に届いたとき1回だけ { count, milestone } を返す
+// GET  /api/react?milestone=1 → 節目の記録（管理者だけ）
 //
 // 必要な環境変数(VercelのStorage連携で自動追加):
 //   KV_REST_API_URL / KV_REST_API_TOKEN  (または UPSTASH_REDIS_REST_URL / _TOKEN)
@@ -45,6 +47,32 @@ async function redis(...cmd) {
   return data.result;
 }
 
+// ===== 累計いいねの節目 =====
+// 累計（GET /api/react の likes の合計。サイトの「累計いいね」と同じ数え方）が MS_N に届いた後、
+// 最初に届いた「作品へのいいね」1件にだけ milestone を返す。記録は1回きり（SET NX）。
+// 対象は、お知らせの画面を出せるページからのいいね（body.ms === 1）だけ。
+const MS_N = 1000;
+const MS_KEY = 'ms:like1000';
+async function likeTotal() {
+  const extra = (await redis('SMEMBERS', 'react:extra')) || [];
+  const ids = [...ART_IDS, ...COLOR_IDS, ...extra];
+  const vals = (await redis('MGET', ...ids.map(a => `art:${a}:likes`))) || [];
+  return vals.reduce((sum, v) => sum + (Number(v) || 0), 0);
+}
+async function checkMilestone(req, id) {
+  if (!(ART_IDS.includes(id) || /^g[a-f0-9]{12}$/.test(String(id)))) return null;
+  if (Number(await redis('EXISTS', MS_KEY)) === 1) return null;
+  const { clientIp, overLimit } = require('./_lib/admin.js');
+  // 連打で節目を狙う動きは対象から外す（いいね自体は数える）
+  if (await overLimit(`ms:${clientIp(req)}`, 40, 3600)) return null;
+  const n = await likeTotal();
+  if (n < MS_N) return null;
+  const code = require('crypto').randomBytes(4).toString('hex').toUpperCase();
+  const rec = { n, id, ts: Date.now(), code };
+  const ok = await redis('SET', MS_KEY, JSON.stringify(rec), 'NX');
+  return ok === 'OK' ? { goal: MS_N, n, ts: rec.ts, code } : null;
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
@@ -57,7 +85,13 @@ module.exports = async (req, res) => {
 
   try {
     if (req.method === 'GET') {
-      const { id } = req.query || {};
+      const { id, milestone } = req.query || {};
+      if (milestone) {
+        // 節目の記録（管理者だけ）
+        if (!(await require('./_lib/admin.js').isAdminReq(req))) return res.status(403).json({ error: 'forbidden' });
+        const raw = await redis('GET', MS_KEY);
+        return res.status(200).json({ goal: MS_N, total: await likeTotal(), hit: raw ? JSON.parse(raw) : null });
+      }
       if (id) {
         if (!(await isAllowedId(id))) return res.status(400).json({ error: 'unknown id' });
         const [likes, saves] = await Promise.all([
@@ -79,13 +113,20 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === 'POST') {
-      const { id, type, op } = req.body || {};
+      const { id, type, op, ms } = req.body || {};
       if (!(await isAllowedId(id))) return res.status(400).json({ error: 'unknown id' });
       if (!['like', 'save'].includes(type)) return res.status(400).json({ error: 'bad type' });
       const key = `art:${id}:${type}s`;
       let count = await redis(op === 'remove' ? 'DECR' : 'INCR', key);
       count = Number(count) || 0;
       if (count < 0) { await redis('SET', key, '0'); count = 0; } // 負数ガード
+      if (type === 'like' && op !== 'remove' && ms === 1) {
+        // 節目の判定で失敗しても、いいね自体は成功として返す
+        try {
+          const milestone = await checkMilestone(req, id);
+          if (milestone) return res.status(200).json({ count, milestone });
+        } catch (e) { console.error('[react.js milestone]', e); }
+      }
       return res.status(200).json({ count });
     }
 
