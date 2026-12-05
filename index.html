@@ -1583,7 +1583,7 @@
     if(type==='like'&&op==='add'&&!own)body.ms=1;
     fetch('/api/react',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       .then(r=>r.ok?r.json():null)
-      .then(d=>{if(d&&d.milestone&&window.cmLike1000){const a=ARTWORKS[id]||{};cmLike1000.hit(d.milestone,{title:a.title||'',img:a.img||''});}
+      .then(d=>{if(d&&d.milestone&&window.cmLike1000){const a=ARTWORKS[id]||{};cmLike1000.hit(d.milestone,{title:a.title||'',artist:String(a.artistName||a.artist||'').replace(/^by\s+/,'').replace(/\s*[(（]@[^)）]*[)）]\s*$/,'').trim(),img:a.img||''});}
         if(d&&typeof d.count==='number'){if(!artCounts)artCounts={};if(!artCounts[id])artCounts[id]={likes:0,saves:0};artCounts[id][type+'s']=d.count;if(curArt===id)renderArt();}})
       .catch(()=>{});
   }

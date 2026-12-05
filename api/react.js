@@ -62,13 +62,17 @@ async function likeTotal() {
 async function checkMilestone(req, id) {
   if (!(ART_IDS.includes(id) || /^g[a-f0-9]{12}$/.test(String(id)))) return null;
   if (Number(await redis('EXISTS', MS_KEY)) === 1) return null;
-  const { clientIp, overLimit } = require('./_lib/admin.js');
-  // 連打で節目を狙う動きは対象から外す（いいね自体は数える）
-  if (await overLimit(`ms:${clientIp(req)}`, 40, 3600)) return null;
+  const { clientIp } = require('./_lib/admin.js');
+  // 連打で節目を狙う動きは対象から外す（いいね自体は数える）。同じ送り元から1時間に40回まで
+  const rk = `rl:ms:${clientIp(req)}`;
+  const recent = Number(await redis('INCR', rk)) || 0;
+  if (recent === 1) await redis('EXPIRE', rk, '3600');
+  if (recent > 40) return null;
   const n = await likeTotal();
   if (n < MS_N) return null;
   const code = require('crypto').randomBytes(4).toString('hex').toUpperCase();
-  const rec = { n, id, ts: Date.now(), code };
+  // recent1h = その送り元からの、直近1時間の作品へのいいねの回数（数字だけ。送り元そのものは残さない）
+  const rec = { n, id, ts: Date.now(), code, recent1h: recent };
   const ok = await redis('SET', MS_KEY, JSON.stringify(rec), 'NX');
   return ok === 'OK' ? { goal: MS_N, n, ts: rec.ts, code } : null;
 }
