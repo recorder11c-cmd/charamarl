@@ -289,8 +289,8 @@ document.getElementById('buyBtn').addEventListener('click', async function(){
     const res = await fetch('/api/checkout', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({ items: [w.d
-        ? { name: DINO_NAME + ' ' + KIND + ' ' + dSuffix(w), price:PRICE, quantity:1, images:['https://charamarl.com/' + w.d.pic] }
-        : { name: w.title + ' ' + KIND + ' ' + lineName(w), price:PRICE, quantity:1, images:['https://charamarl.com/' + w.img] }] }),
+        ? { id: DINO + '_' + w.d.k, name: DINO_NAME + ' ' + KIND + ' ' + dSuffix(w), price:PRICE, quantity:1, images:['https://charamarl.com/' + w.d.pic] }
+        : { id: 'cv_' + w.key + '_canvas', name: w.title + ' ' + KIND + ' ' + lineName(w), price:PRICE, quantity:1, images:['https://charamarl.com/' + w.img] }] }),
     });
     const data = await res.json();
     if (data.url) { window.location.href = data.url; }

@@ -1,13 +1,21 @@
 const Stripe = require('stripe');
+const { buildLineItems } = require('./_lib/catalog.js');
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  const body = (req.body && typeof req.body === 'object') ? req.body : {};
+  const { items, successUrl, cancelUrl, coupon } = body;
+
+  // 品名と単価は、サーバー側の値段表（api/_lib/catalog.js）から作る。送られてきた値段は、表と同じときだけ通す
+  const built = buildLineItems(items);
+  if (built.error) return res.status(400).json({ error: built.error });
+  const line_items = built.line_items;
+
   const stripe = Stripe(process.env.STRIPE_SK);
 
-  const { items, successUrl, cancelUrl, coupon } = req.body;
   // スマートボールのゾロ目クーポン(ZORO****/QUAD****)が来たら、決済画面で自動適用する(コードを手で貼らなくてよい)
   //   Stripe では discounts と allow_promotion_codes は同時に使えない。見つからない/失効/最低額未満のときは手入力欄つきで作り直す
   const cpCode = /^(ZORO|QUAD)[A-Z0-9]{4}$/.test(String(coupon || '')) ? String(coupon) : null;
@@ -21,17 +29,7 @@ module.exports = async (req, res) => {
     const params = (withPromo) => ({
       ...(withPromo ? { discounts: [{ promotion_code: promoId }] } : { allow_promotion_codes: true }),
       payment_method_types: ['card'],
-      line_items: items.map(item => ({
-        price_data: {
-          currency: 'jpy',
-          product_data: {
-            name: item.name,
-            images: item.images || [],
-          },
-          unit_amount: item.price,
-        },
-        quantity: item.quantity,
-      })),
+      line_items,
       mode: 'payment',
       success_url: successUrl || `${base}/success.html?sid={CHECKOUT_SESSION_ID}`,
       cancel_url: cancelUrl || `${base}/cancel.html`,

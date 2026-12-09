@@ -23,7 +23,7 @@
   - `api/react.js` — ♥いいね/🔖保存の全体集計（Upstash Redis）
   - `api/apply.js` — クリエイター応募の保存/一覧/削除（GET・DELETEはAPPLY_KEYで保護）
   - `api/auth.js` — 会員登録/ログイン（scryptハッシュ、セッション60日httpOnlyクッキー）、コレクション同期
-  - `api/checkout.js` — Stripe Checkout
+  - `api/checkout.js` — Stripe Checkout。品名と単価はサーバー側の値段表 `api/_lib/catalog.js` から作る（ページは商品の id を送る）。商品・値段を変えたら値段表も直す。確認は `node api/_test/checkout.test.js`（`tools/check_public.py` からも回る）
 - **データ**: Upstash Redis（Vercel Storage連携、無料枠）
 - **環境変数**（Vercelに設定済み・値はダッシュボード参照）: `KV_REST_API_URL` `KV_REST_API_TOKEN` `STRIPE_PK` `STRIPE_SK` `APPLY_KEY`
 

@@ -148,7 +148,7 @@ async function checkout() {
       items:[{item_id:CHAR_ID+'_item', item_name:CHAR_NAME, character_id:CHAR_ID, price:PRICE, quantity:1}]})); }catch(e){}
     const res = await fetch('/api/checkout', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ items: [{ name:`${CHAR_NAME} アクリルキーホルダー`, price:PRICE, quantity:1, images:[`https://charamarl.com${IMG_PUBLIC}`] }] }),
+      body: JSON.stringify({ items: [{ id:CHAR_ID+'_mono', name:`${CHAR_NAME} アクリルキーホルダー`, price:PRICE, quantity:1, images:[`https://charamarl.com${IMG_PUBLIC}`] }] }),
     });
     const data = await res.json();
     if (data.url) { window.location.href = data.url; }

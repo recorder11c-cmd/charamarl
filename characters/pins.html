@@ -415,7 +415,7 @@ $('#buyBtn').addEventListener('click', async function(){
     try{ localStorage.setItem('cm_pending', JSON.stringify({value:c.price, type:'buynow', ts:Date.now(),
       items:[{item_id:'pins_'+c.id, item_name:c.label, character_id:CHAR_ID, price:c.price, quantity:1}]})); }catch(e){}
     const res = await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ items:[{ name:`${c.label}（${c.detail}）`, price:c.price, quantity:1,
+      body: JSON.stringify({ items:[{ id:CHAR_ID+'_'+c.id, name:`${c.label}（${c.detail}）`, price:c.price, quantity:1,
         images:[`https://charamarl.com${c.img}`] }], coupon: window.__cmCoupon || null })});
     const data = await res.json();
     if (data.url) { window.location.href = data.url; }

@@ -111,7 +111,7 @@
     try{ localStorage.setItem('cm_pending', JSON.stringify({value:_val, items:_items, type:'cart', ts:Date.now()})); }catch(e){}
     try{
       const res=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({ items: cart.map(i=>({ name:`${i.name} ${i.kind===undefined?'アクリルキーホルダー':i.kind} ${i.colorName}`.replace(/\s+/g,' ').trim(), price:i.price, quantity:i.qty, images:[i.img ? PROD_BASE+i.img : imgAbs(i.char,i.color)] })) })});
+        body:JSON.stringify({ items: cart.map(i=>({ id:i.id, name:`${i.name} ${i.kind===undefined?'アクリルキーホルダー':i.kind} ${i.colorName}`.replace(/\s+/g,' ').trim(), price:i.price, quantity:i.qty, images:[i.img ? PROD_BASE+i.img : imgAbs(i.char,i.color)] })) })});
       const data=await res.json();
       if(data.url){ window.location.href=data.url; }
       else { alert('エラー: '+(data.error||'不明')); btn.textContent='まとめて購入する →'; btn.disabled=false; }

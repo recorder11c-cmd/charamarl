@@ -105,9 +105,33 @@ def script_syntax_errors(html):
             os.unlink(tmp)
     return out
 
+def checkout_errors():
+    """決済の値段表（api/_lib/catalog.js）と、ページが送る id・値段が合っているか。[メッセージ]
+
+    決済の品名と単価は、サーバー側の値段表から作る（ブラウザから送られた値段は信用しない）。
+    ページの値段を変えた・商品や絵柄を足したのに値段表を直していないと、その商品は決済に進めなくなる。
+    キャンバスの絵は characters/canvas.json から読むので、絵を足すだけなら値段表は直さなくてよい。
+    """
+    t = 'api/_test/checkout.test.js'
+    if not os.path.isfile(t):
+        return []
+    try:
+        r = subprocess.run(['node', t], capture_output=True, text=True)
+    except FileNotFoundError:
+        return []   # node が無い環境では見ない
+    if r.returncode == 0:
+        return []
+    out = r.stdout + r.stderr
+    msgs = [m.strip(" '\"") for m in re.findall(r'^\s*error: (?!\|)(.+)$', out, re.M)]
+    msgs += re.findall(r'^not ok \d+ - (.+)$', out, re.M) + re.findall(r'^✖ (.+?)(?: \(\S+\))?$', out, re.M)
+    return list(dict.fromkeys(msgs)) or [(out.strip().splitlines() or ['テストが動きませんでした'])[-1][:120]]
+
+
 def main():
     staged = '--staged' in sys.argv
     hits = []
+    for msg in checkout_errors():
+        hits.append(('決済', 'api/_lib/catalog.js', 1, msg[:120] + ' ／ 値段表とページをそろえてください（node api/_test/checkout.test.js）'))
     for f in sorted(set(targets(staged))):
         try:
             s = open(f, encoding='utf-8').read()
