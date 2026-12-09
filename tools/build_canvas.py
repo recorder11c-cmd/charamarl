@@ -29,7 +29,7 @@
     全員ぶんの売り場（canvas.html）のいちばん下に、スーさんのご当地も並べる。
     出どころは characters/dino-canvas.html の colors（在庫・題・説明）。ここには書かない。
     カートと決済の品名は dino-canvas.html と同じにしてある（同じ商品なので）。
-    「作家◯組・◯点」の数には入れない（作家さんの絵の数として告知に使っているため）。
+    「作家◯組・◯点」の数に入れる（2026-12-09 から。DinoRenny を1組、ご当地の種類を点数に足す）。
 
 ■ シェア用ページ（2026-11-27）
     cv/<key>.html             🚀ボタンが貼るURL。OGPだけ持っていて、開くと売り場のその絵へ移る
@@ -503,18 +503,21 @@ def main():
     os.makedirs('img/og/p', exist_ok=True)
 
     # 全員ぶん
-    desc = (f'CHARAMARLに並ぶ作家{len(artists)}組・{len(works)}点の絵を、木枠張りのミニキャンバス（100×100×37mm）にしました。'
+    dino = dino_works()
+    assert not ({w['key'] for w in dino} & {w['key'] for w in works})
+    # 数え方：スーさんを入れる。組＝作家さん＋DinoRenny、点＝作家さんの絵＋スーさんのご当地の種類
+    n_groups = len(artists) + (1 if dino and 'DinoRenny' not in artists else 0)
+    n_all = len(works) + len(dino)
+    desc = (f'CHARAMARLに並ぶ作家{n_groups}組・{n_all}点の絵を、木枠張りのミニキャンバス（100×100×37mm）にしました。'
             '各3,300円（税込・送料込）・受注生産。絵は切り取らず、そのままプリントします。')
     mosaic(works, 'img/og/p/canvas.jpg', (1200, 630), 10, 104, 10, head='キャンバスアート')
     mosaic(works, 'img/canvas/all_tile.jpg', (600, 500), 6, 94, 5)
-    dino = dino_works()
-    assert not ({w['key'] for w in dino} & {w['key'] for w in works})
     render('characters/canvas.html', works + dino, 'キャンバスアート｜CHARAMARL', desc, 'img/og/p/canvas.jpg', 'キャンバスアート',
-           [f'{len(artists)}組の作家', 'キャンバスアート', '100×100×37mm', f'{len(works)}点', f'＋ 旅する恐竜スーさん {len(dino)}種'],
-           f'by {len(artists)}組の作家',
+           [f'{n_groups}組の作家', 'キャンバスアート', '100×100×37mm', f'{n_all}点', f'うち 旅する恐竜スーさん {len(dino)}種'],
+           f'by {n_groups}組の作家',
            'CHARAMARLに並ぶ作家さんの絵を、木枠張りのミニキャンバスにしました。',
            '', None, True)
-    print('OK characters/canvas.html', len(works), '点', len(artists), '組 ＋ スーさん', len(dino), '種')
+    print('OK characters/canvas.html', n_all, '点', n_groups, '組（うち スーさん', len(dino), '種）')
 
     # 作家ごと
     for a in artists:
@@ -554,9 +557,9 @@ def main():
 
     # トップページの札の数
     s = open('index.html', encoding='utf-8').read()
-    s2 = re.sub(r'(<div class="pin-sub" data-canvas-artists><span class="av"></span>)[^<]*', lambda m: m.group(1) + f'{len(artists)}組の作家', s)
+    s2 = re.sub(r'(<div class="pin-sub" data-canvas-artists><span class="av"></span>)[^<]*', lambda m: m.group(1) + f'{n_groups}組の作家', s)
     # トップページの入口バナーの数
-    s2 = re.sub(r'(<span data-canvas-count>)[^<]*', lambda m: m.group(1) + f'作家{len(artists)}組・{len(works)}点', s2)
+    s2 = re.sub(r'(<span data-canvas-count>)[^<]*', lambda m: m.group(1) + f'作家{n_groups}組・{n_all}点', s2)
     if s2 != s:
         open('index.html', 'w', encoding='utf-8').write(s2)
     print(f'{1 + len(artists)} ページ・products.js {len(works)} 行')
