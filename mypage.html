@@ -69,6 +69,18 @@
   .post-btn:active{transform:scale(.95);}
   .post-btn:focus-visible{outline:3px solid var(--purple);outline-offset:2px;}
   .post-btn[disabled]{opacity:.5;cursor:default;}
+  .tfa-p{font-size:12px;line-height:1.8;color:#444;margin:0 0 12px;}
+  .tfa-step{font-size:13px;font-weight:800;margin:16px 0 8px;}
+  .tfa-note{background:#FFF3D6;color:#7a4b00;border-radius:14px;padding:12px 14px;font-size:12px;font-weight:700;line-height:1.7;margin-bottom:14px;}
+  .tfa-err{background:#FFC7CE;color:#9C0006;border-radius:14px;padding:12px 14px;font-size:12px;font-weight:700;margin-bottom:14px;display:none;}
+  .tfa-qr{display:flex;justify-content:center;margin:4px 0 12px;}
+  .tfa-qr svg{width:200px;height:200px;border-radius:8px;}
+  .tfa-key{display:flex;align-items:center;gap:8px;background:#eef4ff;border-radius:14px;padding:10px 12px;margin:0 0 4px;}
+  .tfa-key code{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:700;word-break:break-all;letter-spacing:.04em;}
+  .tfa-codes{background:#eef4ff;border-radius:14px;padding:14px;margin:0 0 10px;font-family:ui-monospace,Menlo,monospace;font-size:15px;font-weight:700;line-height:2;display:grid;grid-template-columns:1fr 1fr;gap:0 12px;text-align:center;}
+  .tfa-sub{display:inline-flex;align-items:center;justify-content:center;min-height:var(--tap-min);padding:0 16px;background:#fff;color:var(--purple);border:1.5px solid var(--purple);border-radius:22px;font-size:12px;font-weight:800;font-family:inherit;cursor:pointer;}
+  .tfa-sub[disabled]{opacity:.5;cursor:default;}
+  .tfa-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;}
   .post-done{display:none;background:#e8f8ee;color:#1a7f4b;border-radius:14px;padding:12px 14px;font-size:12px;font-weight:800;margin-top:12px;}
   .mine-list{display:flex;flex-direction:column;gap:10px;margin-top:10px;}
   .mine{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;}
@@ -242,6 +254,53 @@
     <div class="fld"><label for="pwNew">新しいパスワード（8文字以上）</label><input type="password" id="pwNew" maxlength="100" autocomplete="new-password"></div>
     <button class="post-btn" id="pwBtn" type="button">パスワードを変更する</button>
     <div class="post-done" id="pwDone">パスワードを変更しました！</div>
+  </div>
+
+  <div class="sec-h" id="tfaH">🔐 2段階認証 <span id="tfaOpt" style="font-size:11px;color:var(--muted);font-weight:700;">（任意）</span></div>
+  <div class="post-card" id="tfaCard">
+    <div class="tfa-note" id="tfaAdminNote" hidden></div>
+    <div class="tfa-err" id="tfaErr"></div>
+
+    <div id="tfaOff" hidden>
+      <p class="tfa-p">ログインのとき、パスワードに加えて、スマホの認証アプリに出る6けたの数字を入れる仕組みです。パスワードが知られてしまっても、スマホが無ければログインできません。</p>
+      <p class="tfa-p">使うには、スマホに認証アプリ（Google Authenticator・Microsoft Authenticator など）が要ります。<span id="tfaFree">付けなくても、今までどおり使えます。</span></p>
+      <div class="fld"><label for="tfaPass">現在のパスワード</label><input type="password" id="tfaPass" maxlength="100" autocomplete="current-password"></div>
+      <button class="post-btn" id="tfaStart" type="button">設定をはじめる</button>
+    </div>
+
+    <div id="tfaSetup" hidden>
+      <div class="tfa-step">① 認証アプリで、このQRコードを読み取ってください</div>
+      <div class="tfa-qr" id="tfaQr"></div>
+      <p class="tfa-p">このスマホに認証アプリが入っているときは、<a id="tfaLink" href="#" style="color:var(--purple);font-weight:800;">ここを押すと認証アプリが開きます</a>。開かないときは、下のキーをアプリに入力してください。</p>
+      <div class="tfa-key"><code id="tfaKey"></code><button class="tfa-sub" id="tfaCopy" type="button">コピー</button></div>
+      <div class="tfa-step">② アプリに出た6けたの数字を入れてください</div>
+      <div class="fld"><input type="text" id="tfaCode" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" aria-label="6けたのコード"></div>
+      <button class="post-btn" id="tfaEnable" type="button">確認して有効にする</button>
+      <div class="tfa-row" style="justify-content:center;margin-top:12px;"><button class="tfa-sub" id="tfaCancel" type="button">やめる</button></div>
+    </div>
+
+    <div id="tfaBackup" hidden>
+      <div class="tfa-step" id="tfaBackupH" style="margin-top:0;color:#0a0;">✓ 2段階認証が有効になりました</div>
+      <p class="tfa-p">下は<b>予備コード</b>です。スマホが手元にないとき、6けたの数字のかわりに使えます（1つにつき1回だけ）。<br><b>紙に書くか、スクリーンショットで控えてください。この画面を閉じると、もう表示できません。</b></p>
+      <div class="tfa-codes" id="tfaCodes"></div>
+      <div class="tfa-row" style="justify-content:center;margin-bottom:14px;"><button class="tfa-sub" id="tfaCodesCopy" type="button">まとめてコピー</button></div>
+      <button class="post-btn" id="tfaBackupDone" type="button">控えました</button>
+    </div>
+
+    <div id="tfaOn" hidden>
+      <div class="tfa-step" style="margin-top:0;color:#0a0;">✓ 2段階認証は有効です</div>
+      <p class="tfa-p">予備コードの残り：<b id="tfaLeft">-</b> 個<span id="tfaLow" hidden>　<b style="color:#c0392b;">残りが少なくなっています。下で作り直せます</b></span></p>
+      <p class="tfa-p">スマホも予備コードも無くなると、ログインできなくなります。そのときは運営までご連絡ください。</p>
+      <button class="tfa-sub" id="tfaMore" type="button">予備コードを作り直す・解除する</button>
+      <div id="tfaMoreBox" hidden style="margin-top:14px;">
+        <div class="fld"><label for="tfaPass2">現在のパスワード</label><input type="password" id="tfaPass2" maxlength="100" autocomplete="current-password"></div>
+        <div class="fld"><label for="tfaCode2">認証アプリの6けた（または予備コード）</label><input type="text" id="tfaCode2" maxlength="20" autocomplete="one-time-code"></div>
+        <div class="tfa-row">
+          <button class="tfa-sub" id="tfaRegen" type="button">予備コードを作り直す</button>
+          <button class="tfa-sub" id="tfaDisable" type="button" style="color:#c0392b;border-color:#c0392b;">2段階認証を解除する</button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -537,6 +596,99 @@
       : `まだ反応は少なめですが、<b>作品は市場に並んでいます</b>。<br>いま来場者がいちばん増えるのは、作家さんご自身が一言つぶやいたときです。宣伝キットに、そのまま貼れる文章を用意しています🚀`;
     $('statSec').hidden=false;
   }
+</script>
+<script src="./js/qr.js"></script>
+<script>
+// ===== 2段階認証（認証アプリの6けた） =====
+(function(){
+  const g=id=>document.getElementById(id);
+  const panes=['tfaOff','tfaSetup','tfaBackup','tfaOn'];
+  const show=id=>panes.forEach(x=>{g(x).hidden=x!==id;});
+  const fail=ex=>{const e=g('tfaErr');e.textContent=ex.message==='Failed to fetch'?'通信に失敗しました。時間をおいてお試しください':ex.message;e.style.display='block';e.scrollIntoView({block:'center'});};
+  const clear=()=>{g('tfaErr').style.display='none';};
+  async function api(body){
+    const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||'失敗しました');
+    return d;
+  }
+  async function copy(text,btn){
+    try{await navigator.clipboard.writeText(text);const t=btn.textContent;btn.textContent='コピーしました';setTimeout(()=>{btn.textContent=t;},1500);}catch(_){}
+  }
+  async function refresh(){
+    const d=await fetch('/api/auth').then(r=>r.json()).catch(()=>null);
+    if(!d||!d.user)return;
+    const me=d.user, note=g('tfaAdminNote');
+    g('tfaOpt').textContent=me.admin?'（運営アカウントは必須）':'（任意）';
+    note.hidden=!(me.admin&&!me.mfa);
+    g('tfaFree').hidden=!!me.admin;
+    if(!note.hidden)note.textContent=me.twofa?'運営の操作には、2段階認証を通したログインが要ります。いちどログアウトして、ログインし直してください。':'運営アカウントは、2段階認証が必須です。設定するまで、運営管理（審査など）は使えません。';
+    if(me.twofa){
+      g('tfaLeft').textContent=me.backupLeft;
+      g('tfaLow').hidden=!(me.backupLeft<=3);
+      g('tfaMoreBox').hidden=true;g('tfaPass2').value='';g('tfaCode2').value='';
+      show('tfaOn');
+    }else{g('tfaPass').value='';show('tfaOff');}
+  }
+  let codes=[];
+  function showBackup(list,title){
+    codes=list;
+    g('tfaBackupH').textContent=title;
+    g('tfaCodes').innerHTML=list.map(c=>'<span>'+String(c).replace(/[^A-Z0-9-]/g,'')+'</span>').join('');
+    show('tfaBackup');g('tfaCard').scrollIntoView({block:'start'});
+  }
+
+  g('tfaStart').addEventListener('click',async()=>{
+    clear();
+    const pass=g('tfaPass').value;
+    if(!pass)return fail(new Error('現在のパスワードを入力してください'));
+    const b=g('tfaStart');b.disabled=true;
+    try{
+      const d=await api({action:'2fa_start',pass});
+      g('tfaPass').value='';
+      g('tfaQr').innerHTML=window.cmQR.svg(d.uri,200);
+      g('tfaLink').href=d.uri;
+      g('tfaKey').textContent=d.secret.replace(/(.{4})/g,'$1 ').trim();
+      g('tfaKey').dataset.raw=d.secret;
+      g('tfaCode').value='';
+      show('tfaSetup');
+    }catch(ex){fail(ex);}
+    b.disabled=false;
+  });
+  g('tfaCopy').addEventListener('click',()=>copy(g('tfaKey').dataset.raw||'',g('tfaCopy')));
+  g('tfaCancel').addEventListener('click',()=>{clear();g('tfaQr').innerHTML='';g('tfaKey').textContent='';refresh();});
+  g('tfaEnable').addEventListener('click',async()=>{
+    clear();
+    const code=g('tfaCode').value.trim();
+    if(!/^\d{6}$/.test(code))return fail(new Error('認証アプリに出ている6けたの数字を入力してください'));
+    const b=g('tfaEnable');b.disabled=true;
+    try{
+      const d=await api({action:'2fa_enable',code});
+      g('tfaQr').innerHTML='';g('tfaKey').textContent='';g('tfaKey').dataset.raw='';
+      g('tfaAdminNote').hidden=true;
+      showBackup(d.backup||[],'✓ 2段階認証が有効になりました');
+    }catch(ex){fail(ex);g('tfaCode').value='';}
+    b.disabled=false;
+  });
+  g('tfaCodesCopy').addEventListener('click',()=>copy(codes.join('\n'),g('tfaCodesCopy')));
+  g('tfaBackupDone').addEventListener('click',()=>{codes=[];g('tfaCodes').innerHTML='';refresh();});
+  g('tfaMore').addEventListener('click',()=>{g('tfaMoreBox').hidden=!g('tfaMoreBox').hidden;});
+  async function withBoth(action,btn,done){
+    clear();
+    const pass=g('tfaPass2').value, code=g('tfaCode2').value.trim();
+    if(!pass||!code)return fail(new Error('現在のパスワードと、6けた（または予備コード）を入力してください'));
+    btn.disabled=true;
+    try{const d=await api({action,pass,code});g('tfaPass2').value='';g('tfaCode2').value='';done(d);}
+    catch(ex){fail(ex);g('tfaCode2').value='';}
+    btn.disabled=false;
+  }
+  g('tfaRegen').addEventListener('click',()=>withBoth('2fa_backup',g('tfaRegen'),d=>showBackup(d.backup||[],'✓ 予備コードを作り直しました（前のコードは使えません）')));
+  g('tfaDisable').addEventListener('click',()=>{
+    if(!confirm('2段階認証を解除します。解除すると、パスワードだけでログインできるようになります。よろしいですか？'))return;
+    withBoth('2fa_disable',g('tfaDisable'),()=>refresh());
+  });
+  refresh();
+})();
 </script>
 </body>
 </html>

@@ -4,6 +4,10 @@
 //   POST {action:'adminset', key|session, artistKey, home, homeLabel}  運営
 //   POST {action:'ack'}                                          本人が「活動場所のリンクを確認した」と押した記録（confirmed=時刻）
 //   GET  /api/artist?confirmed=1  （運営のみ）→ { artistKey: 確認した時刻 }  誰が確認済みか
+//   GET  /api/artist?log=1        （運営のみ）→ { count, list:[{ts, artistKey, by:'self'|'admin', from, fromLabel, to, toLabel}] }
+//        活動場所のリンクが変わった記録（新しい順・200件まで返す。保存は500件）。2026-12-10 追加。
+//        それまで、本人が書きかえても記録が残らず、前のURLも消えていた（乗っ取りで行き先を変えられても気づけない）。
+//        残すのは「だれの・いつ・前→後」だけ。IP・端末は残さない。
 // 作品側の link（作品固有リンク）とは別物。作品に link が無いとき、作家ページの上部ボタンのときに使う。
 const { isAdminReq } = require('./_lib/admin.js');
 const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -71,6 +75,12 @@ module.exports = async (req, res) => {
         }
         return res.status(200).json({ artistKey: k, home, homeLabel, via, works: ob.works, brands: ob.brands, confirmed: (rec && rec.confirmed) || 0 });
       }
+      if (req.query && req.query.log) { // 運営のみ：活動場所のリンクが変わった記録
+        if (!(await isAdminReq(req))) return res.status(403).json({ error: 'forbidden' });
+        const raw = (await redis('LRANGE', 'linklog', '0', '199')) || [];
+        const list = raw.map(x => { try { return JSON.parse(x); } catch (e) { return null; } }).filter(Boolean);
+        return res.status(200).json({ count: list.length, list });
+      }
       if (req.query && req.query.confirmed) { // 運営のみ：誰が「確認した」を押したか
         if (!(await isAdminReq(req))) return res.status(403).json({ error: 'forbidden' });
         let cursor = '0'; const keys = [];
@@ -105,11 +115,20 @@ module.exports = async (req, res) => {
     }
     const home = cleanUrl(b.home);
     if (home === null) return res.status(400).json({ error: 'URLの形式が正しくありません' });
+    let was = { home: '', label: '' };
+    try { const o = JSON.parse(await redis('GET', `artist:${key}`)); if (o) was = { home: o.home || '', label: o.homeLabel || '' }; } catch (e) {}
     const rec = { home, homeLabel: trim(b.homeLabel, 30), edited: Date.now() };
     if (b.action === 'set') rec.confirmed = Date.now(); // 自分で保存した＝確認した
     else { try { const old = JSON.parse(await redis('GET', `artist:${key}`)); if (old && old.confirmed) rec.confirmed = old.confirmed; } catch (e) {} } // 運営の差し替えでは確認済みを消さない
     if (!home && !rec.confirmed) await redis('DEL', `artist:${key}`);
     else await redis('SET', `artist:${key}`, JSON.stringify(rec));
+    if (was.home !== home || was.label !== rec.homeLabel) { // 変わったときだけ残す
+      try {
+        await redis('LPUSH', 'linklog', JSON.stringify({ ts: rec.edited, artistKey: key, by: b.action === 'set' ? 'self' : 'admin',
+          from: was.home, fromLabel: was.label, to: home, toLabel: rec.homeLabel }));
+        await redis('LTRIM', 'linklog', '0', '499');
+      } catch (e) { /* 記録の失敗で、保存は止めない */ }
+    }
     return res.status(200).json({ ok: true, artistKey: key, home, homeLabel: rec.homeLabel });
   } catch (e) {
     return require('./_lib/admin.js').serverError(res, e, 'artist.js');

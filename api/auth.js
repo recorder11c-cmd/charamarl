@@ -1,7 +1,14 @@
 // 会員登録・ログインAPI (Vercel KV / Upstash Redis REST)
 // POST /api/auth {action:'register', name, pass}      → { ok, name }（登録＋ログイン）
 // POST /api/auth {action:'login', name, pass}          → { ok, name }
+//   2段階認証を設定しているアカウントは { need2fa:true, ticket } が返る（まだログインしていない）
+// POST /api/auth {action:'login2', ticket, code}       → { ok, name }（code＝認証アプリの6けた、または予備コード）
 // POST /api/auth {action:'logout'}                     → { ok }
+// POST /api/auth {action:'2fa_start', pass}            → { ok, secret, uri }（要ログイン・設定をはじめる）
+// POST /api/auth {action:'2fa_enable', code}           → { ok, backup:[…10個] }（要ログイン・ここで有効になる）
+// POST /api/auth {action:'2fa_disable', pass, code}    → { ok }（要ログイン）
+// POST /api/auth {action:'2fa_backup', pass, code}     → { ok, backup:[…] }（要ログイン・予備コードの作り直し）
+// POST /api/auth {action:'admin2fa_off', name}         → { ok }（運営。運営アカウント自身のぶんは管理キーだけ）
 // POST /api/auth {action:'sync', likes:[], saves:[]}   → { ok }（コレクション保存・要ログイン）
 // POST /api/auth {action:'delete', pass}               → { ok }（退会・要ログイン）
 // POST /api/auth {action:'adminpass', name, key}       → { ok, temp }（パスワード再発行・管理）
@@ -13,6 +20,13 @@
 //   - ログイン失敗の回数制限（ニックネームごと 15分で5回 / IPごと 15分で30回）。管理者名は外から推測できるため
 //   - 新規登録の回数制限（IPごと 1時間で10件）
 //   - ユーザーごとのセッション一覧 usess:{key}。パスワード変更・再発行・退会・管理削除で他のセッションを全部切る
+//
+// 2026-12-10 2段階認証（認証アプリの6けた＝TOTP）:
+//   - 運営アカウント（ADMIN_USERS）は必須。2段階を通ったログイン（sess2:{token}）だけを運営として扱う（_lib/admin.js）
+//   - ほかのアカウントは、マイページで希望する人だけ。付けていない人のログインは何も変わらない
+//   - user:{key} に totp（秘密のキー）・totpStep（使ったコードの時刻の番号）・bk（予備コードのハッシュ）・bkSalt を足す
+//   - コードの間違いは、アカウントごとに 15分で5回・24時間で15回まで
+//   - スマホをなくしたとき：予備コード（1回ずつ・10個）。それも無ければ admin2fa_off で外して設定し直す
 
 const crypto = require('crypto');
 
@@ -31,6 +45,12 @@ async function redis(...cmd) {
 }
 
 const { overLimit, peekLimit, clearLimit, clientIp, safeEqual, audit } = require('./_lib/admin.js');
+const totp = require('./_lib/totp.js');
+const MFA_TTL = 5 * 60;                               // パスワードのあと、コードを入れるまでの持ち時間（秒）
+const MFA_FAIL = 5, MFA_WINDOW = 15 * 60;             // コードの間違い：15分で5回
+const MFA_FAIL_DAY = 15, MFA_DAY = 24 * 60 * 60;      // 　　　　　　　　24時間で15回
+const TOTP_FIELDS = ['totp', 'totpPending', 'totpStep', 'totpOn', 'bk', 'bkSalt'];
+const E_WAIT = '間違いが続いたため、しばらく待ってからお試しください';
 const hashPass = (pass, salt) => crypto.scryptSync(pass, salt, 64).toString('hex');
 const passOk = (pass, obj) => !!(obj && obj.hash && obj.salt) && safeEqual(hashPass(String(pass || ''), obj.salt), obj.hash);
 
@@ -55,9 +75,41 @@ async function currentUser(req) {
   const name = await redis('HGET', `user:${key}`, 'name');
   return name ? { key, name, token } : null;
 }
-async function createSession(res, key) {
+async function loadUser(key) {
+  const raw = await redis('HGETALL', `user:${key}`);   // Upstashは ["field","value",...] 配列で返す
+  const obj = {}; for (let i = 0; raw && i < raw.length; i += 2) obj[raw[i]] = raw[i + 1];
+  return obj;
+}
+const mfaLocked = async key => (await peekLimit(`login2:${key}`, MFA_FAIL)) || (await peekLimit(`login2d:${key}`, MFA_FAIL_DAY));
+async function mfaFailed(key) {
+  await overLimit(`login2:${key}`, MFA_FAIL, MFA_WINDOW);
+  await overLimit(`login2d:${key}`, MFA_FAIL_DAY, MFA_DAY);
+}
+async function mfaClear(key) { await clearLimit(`login2:${key}`); await clearLimit(`login2d:${key}`); }
+// 認証アプリの6けた、または予備コードを確かめる。通ったコードは、もう使えないようにする。
+async function check2fa(key, obj, code) {
+  const c = String(code || '').trim().slice(0, 40);
+  const step = totp.verify(obj.totp, c, obj.totpStep);
+  if (step) { await redis('HSET', `user:${key}`, 'totpStep', String(step)); return { ok: true }; }
+  const norm = totp.normBackup(c);
+  if (norm && obj.bk && obj.bkSalt) {
+    let list = []; try { list = JSON.parse(obj.bk) || []; } catch (_) {}
+    const h = totp.hashBackup(norm, obj.bkSalt);
+    const i = list.findIndex(x => safeEqual(String(x), h));
+    if (i >= 0) {
+      list.splice(i, 1);
+      await redis('HSET', `user:${key}`, 'bk', JSON.stringify(list));
+      return { ok: true, backup: true, backupLeft: list.length };
+    }
+  }
+  return { ok: false };
+}
+
+// mfa=true は「2段階認証を通ったログイン」。sess2:{token} に印を残す
+async function createSession(res, key, mfa) {
   const token = crypto.randomBytes(24).toString('hex');
   await redis('SET', `sess:${token}`, key, 'EX', String(SESS_TTL));
+  if (mfa) await redis('SET', `sess2:${token}`, key, 'EX', String(SESS_TTL));
   await redis('SADD', `usess:${key}`, token);
   await redis('EXPIRE', `usess:${key}`, String(SESS_TTL));
   setCookie(res, token, SESS_TTL);
@@ -79,7 +131,7 @@ async function killSessions(key, except) {
   } while (cursor !== '0');
   const dead = tokens.filter(t => t !== except);
   if (dead.length) {
-    await redis('DEL', ...dead.map(t => `sess:${t}`));
+    await redis('DEL', ...dead.map(t => `sess:${t}`), ...dead.map(t => `sess2:${t}`));
     await redis('SREM', `usess:${key}`, ...dead);
   }
 }
@@ -113,10 +165,8 @@ module.exports = async (req, res) => {
       } while (cursor !== '0');
       const users = [];
       for (const k of keys) {
-        const [name, created, lastLogin] = await Promise.all([
-          redis('HGET', k, 'name'), redis('HGET', k, 'created'), redis('HGET', k, 'lastLogin'),
-        ]);
-        users.push({ name, created: Number(created) || 0, lastLogin: Number(lastLogin) || 0 });
+        const [name, created, lastLogin, tt] = await redis('HMGET', k, 'name', 'created', 'lastLogin', 'totp');
+        users.push({ name, created: Number(created) || 0, lastLogin: Number(lastLogin) || 0, twofa: !!tt });
       }
       users.sort((a, b) => b.created - a.created);
       return res.status(200).json({ count: users.length, users });
@@ -126,9 +176,16 @@ module.exports = async (req, res) => {
       const u = await currentUser(req);
       if (!u) return res.status(200).json({ user: null });
       const { ADMIN_USERS } = require('./_lib/admin.js');
-      const col = await redis('GET', `user:${u.key}:col`);
+      const [col, flags, s2] = await Promise.all([
+        redis('GET', `user:${u.key}:col`),
+        redis('HMGET', `user:${u.key}`, 'totp', 'bk'),
+        redis('GET', `sess2:${u.token}`),
+      ]);
       const { likes = [], saves = [] } = col ? JSON.parse(col) : {};
-      return res.status(200).json({ user: { name: u.name, admin: ADMIN_USERS.includes(u.key) }, likes, saves });
+      const user = { name: u.name, admin: ADMIN_USERS.includes(u.key), twofa: !!(flags && flags[0]) };
+      if (user.twofa) { try { user.backupLeft = (JSON.parse(flags[1] || '[]') || []).length; } catch (_) { user.backupLeft = 0; } }
+      if (user.admin) user.mfa = s2 === u.key;   // 運営の操作ができるのは、2段階を通ったログインだけ
+      return res.status(200).json({ user, likes, saves });
     }
 
     if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' });
@@ -168,7 +225,12 @@ module.exports = async (req, res) => {
         return res.status(401).json({ error: 'ニックネームかパスワードが違います' });
       }
       await clearLimit(`login:name:${key}`);
-      if (require('./_lib/admin.js').ADMIN_USERS.includes(key)) await audit(req, 'login:' + key);
+      if (obj.totp) { // 2段階認証あり：ここではログインさせず、コードの入力へ進める
+        const ticket = crypto.randomBytes(24).toString('hex');
+        await redis('SET', `mfa:${ticket}`, key, 'EX', String(MFA_TTL));
+        return res.status(200).json({ need2fa: true, ticket });
+      }
+      if (require('./_lib/admin.js').ADMIN_USERS.includes(key)) await audit(req, 'login:' + key, 'password only (no 2fa yet)');
       // 最終ログインを残す。作家さんがダッシュボードを見ているかを知るため
       // （2026-09-21 追加。それまで created しか無く、誰が一度も入っていないか分からなかった）
       await redis('HSET', `user:${key}`, 'lastLogin', String(Date.now()));
@@ -176,11 +238,40 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true, name: obj.name });
     }
 
+    // 2段階め：パスワードが合ったあとの、6けた（または予備コード）
+    if (b.action === 'login2') {
+      const E_AGAIN = '時間が切れました。もう一度、ニックネームとパスワードからお試しください';
+      const ticket = String(b.ticket || '');
+      const key = /^[a-f0-9]{48}$/.test(ticket) ? await redis('GET', `mfa:${ticket}`) : null;
+      if (!key) return res.status(401).json({ error: E_AGAIN, restart: true });
+      const isAdmin = require('./_lib/admin.js').ADMIN_USERS.includes(key);
+      if (await mfaLocked(key)) {
+        if (isAdmin) await audit(req, 'blocked', 'admin 2fa lockout');
+        return res.status(429).json({ error: E_WAIT });
+      }
+      const obj = await loadUser(key);
+      if (!obj.totp) { await redis('DEL', `mfa:${ticket}`); return res.status(401).json({ error: E_AGAIN, restart: true }); }
+      const r = await check2fa(key, obj, b.code);
+      if (!r.ok) {
+        await mfaFailed(key);
+        if (isAdmin) await audit(req, 'denied', 'admin 2fa failed');
+        return res.status(401).json({ error: 'コードが違います' });
+      }
+      await redis('DEL', `mfa:${ticket}`);
+      await mfaClear(key);
+      if (isAdmin) await audit(req, 'login:' + key, r.backup ? `2fa ok (backup code, ${r.backupLeft} left)` : '2fa ok');
+      await redis('HSET', `user:${key}`, 'lastLogin', String(Date.now()));
+      await createSession(res, key, true);
+      const out = { ok: true, name: obj.name };
+      if (r.backup) out.backupLeft = r.backupLeft;
+      return res.status(200).json(out);
+    }
+
     if (b.action === 'logout') {
       const token = getSession(req);
       if (token) {
         const k = await redis('GET', `sess:${token}`);
-        await redis('DEL', `sess:${token}`);
+        await redis('DEL', `sess:${token}`, `sess2:${token}`);
         if (k) await redis('SREM', `usess:${k}`, token);
       }
       setCookie(res, 'x', 0);
@@ -201,6 +292,7 @@ module.exports = async (req, res) => {
       await redis('HSET', `user:${key}`, 'salt', salt, 'hash', hashPass(temp, salt));
       await killSessions(key, null);           // 乗っ取られていた場合に備え、既存のログインを全部切る
       await clearLimit(`login:name:${key}`);
+      await mfaClear(key);
       return res.status(200).json({ ok: true, name: key, temp });
     }
 
@@ -215,6 +307,27 @@ module.exports = async (req, res) => {
       await killSessions(key, null);
       await redis('DEL', `user:${key}`, `user:${key}:col`, `usess:${key}`);
       return res.status(200).json({ ok: true, deleted: key });
+    }
+
+    // 管理用: 2段階認証を外す（本人がスマホも予備コードもなくした場合）
+    // 外したあと、本人はパスワードだけで入れる。もう一度付けるかどうかは本人が決める（運営アカウントは必須）。
+    // 🔴 運営アカウント自身のぶんは、管理キーでだけ外せる（運営アカウントのログインからは外せない）。
+    if (b.action === 'admin2fa_off') {
+      const { adminVia, ADMIN_USERS } = require('./_lib/admin.js');
+      const via = await adminVia(req);
+      if (!via) return res.status(403).json({ error: 'forbidden' });
+      const key = nameKey(String(b.name || ''));
+      if (!key) return res.status(400).json({ error: 'name が必要です' });
+      if (!Number(await redis('EXISTS', `user:${key}`))) return res.status(404).json({ error: 'そのアカウントはありません' });
+      if (ADMIN_USERS.includes(key) && via !== 'key') {
+        return res.status(403).json({ error: '運営アカウントの2段階認証は、管理キーでだけ外せます' });
+      }
+      const had = await redis('HGET', `user:${key}`, 'totp');
+      await redis('HDEL', `user:${key}`, ...TOTP_FIELDS);
+      await killSessions(key, null);
+      await mfaClear(key);
+      await audit(req, via, '2fa off: ' + key);
+      return res.status(200).json({ ok: true, name: key, was: !!had });
     }
 
     // 以下は要ログイン
@@ -234,6 +347,64 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
 
+    // ---- 2段階認証（認証アプリの6けた）。運営アカウントは必須、ほかは希望する人だけ ----
+    const uAdmin = require('./_lib/admin.js').ADMIN_USERS.includes(u.key);
+    if (b.action === '2fa_start') { // パスワードを確かめて、秘密のキーを作る（まだ有効ではない）
+      if (await peekLimit(`2fa:pw:${u.key}`, MFA_FAIL)) return res.status(429).json({ error: E_WAIT });
+      const obj = await loadUser(u.key);
+      if (!passOk(b.pass, obj)) {
+        await overLimit(`2fa:pw:${u.key}`, MFA_FAIL, MFA_WINDOW);
+        return res.status(401).json({ error: 'パスワードが違います' });
+      }
+      if (obj.totp) return res.status(400).json({ error: 'すでに設定されています' });
+      const secret = totp.newSecret();
+      await redis('HSET', `user:${u.key}`, 'totpPending', secret);
+      return res.status(200).json({ ok: true, secret, uri: totp.uri(obj.name || u.name, secret) });
+    }
+    if (b.action === '2fa_enable') { // 認証アプリの6けたが合ったら、ここで有効にする
+      if (await peekLimit(`2fa:try:${u.key}`, 10)) return res.status(429).json({ error: E_WAIT });
+      const obj = await loadUser(u.key);
+      if (obj.totp) return res.status(400).json({ error: 'すでに設定されています' });
+      if (!obj.totpPending) return res.status(400).json({ error: '先に「設定をはじめる」を押してください' });
+      const step = totp.verify(obj.totpPending, b.code, 0);
+      if (!step) {
+        await overLimit(`2fa:try:${u.key}`, 10, MFA_WINDOW);
+        return res.status(401).json({ error: 'コードが違います。認証アプリに出ている6けたを入れてください' });
+      }
+      const bk = totp.newBackup();
+      await redis('HSET', `user:${u.key}`, 'totp', obj.totpPending, 'totpStep', String(step), 'totpOn', String(Date.now()),
+        'bk', JSON.stringify(bk.hashes), 'bkSalt', bk.salt);
+      await redis('HDEL', `user:${u.key}`, 'totpPending');
+      await redis('SET', `sess2:${u.token}`, u.key, 'EX', String(SESS_TTL));   // この端末は、いま確かめたので通す
+      await killSessions(u.key, u.token);                                       // ほかの端末のログインは切る
+      await mfaClear(u.key);
+      if (uAdmin) await audit(req, '2fa:' + u.key, 'enabled');
+      return res.status(200).json({ ok: true, backup: bk.codes });
+    }
+    if (b.action === '2fa_disable' || b.action === '2fa_backup') { // 解除／予備コードの作り直し。パスワードとコードの両方が要る
+      if ((await mfaLocked(u.key)) || (await peekLimit(`2fa:pw:${u.key}`, MFA_FAIL))) return res.status(429).json({ error: E_WAIT });
+      const obj = await loadUser(u.key);
+      if (!obj.totp) return res.status(400).json({ error: '2段階認証は設定されていません' });
+      if (!passOk(b.pass, obj)) {
+        await overLimit(`2fa:pw:${u.key}`, MFA_FAIL, MFA_WINDOW);
+        return res.status(401).json({ error: 'パスワードが違います' });
+      }
+      const r = await check2fa(u.key, obj, b.code);
+      if (!r.ok) { await mfaFailed(u.key); return res.status(401).json({ error: 'コードが違います' }); }
+      await mfaClear(u.key);
+      if (b.action === '2fa_backup') {
+        const bk = totp.newBackup();
+        await redis('HSET', `user:${u.key}`, 'bk', JSON.stringify(bk.hashes), 'bkSalt', bk.salt);
+        if (uAdmin) await audit(req, '2fa:' + u.key, 'backup codes regenerated');
+        return res.status(200).json({ ok: true, backup: bk.codes });
+      }
+      await redis('HDEL', `user:${u.key}`, ...TOTP_FIELDS);
+      await redis('DEL', `sess2:${u.token}`);
+      await killSessions(u.key, u.token);
+      if (uAdmin) await audit(req, '2fa:' + u.key, 'disabled');
+      return res.status(200).json({ ok: true });
+    }
+
     if (b.action === 'sync') {
       const clean = a => [...new Set((Array.isArray(a) ? a : []).map(s => String(s).slice(0, 30)))].slice(0, 200);
       await redis('SET', `user:${u.key}:col`, JSON.stringify({ likes: clean(b.likes), saves: clean(b.saves) }));
@@ -245,7 +416,7 @@ module.exports = async (req, res) => {
       for (let i = 0; raw && i < raw.length; i += 2) obj[raw[i]] = raw[i + 1];
       if (!passOk(b.pass, obj)) return res.status(401).json({ error: 'パスワードが違います' });
       await killSessions(u.key, null);
-      await redis('DEL', `user:${u.key}`, `user:${u.key}:col`, `sess:${u.token}`, `usess:${u.key}`);
+      await redis('DEL', `user:${u.key}`, `user:${u.key}:col`, `sess:${u.token}`, `sess2:${u.token}`, `usess:${u.key}`);
       setCookie(res, 'x', 0);
       return res.status(200).json({ ok: true });
     }

@@ -75,6 +75,14 @@ async function sessionUserKey(req) {
   return await redis('GET', `sess:${m[1]}`);
 }
 
+// 2段階認証を通ったログインか。sess2:<token> に同じアカウント名が入っていれば、通っている。
+async function sessionInfo(req) {
+  const m = /(?:^|;\s*)cm_sess=([a-f0-9]{48})/.exec((req.headers && req.headers.cookie) || '');
+  if (!m) return { key: null, mfa: false };
+  const [key, k2] = await redis('MGET', `sess:${m[1]}`, `sess2:${m[1]}`);
+  return { key: key || null, mfa: !!key && k2 === key };
+}
+
 async function audit(req, via, note) {
   try {
     const entry = {
@@ -89,22 +97,26 @@ async function audit(req, via, note) {
   } catch (_) { /* ログ失敗で本処理は止めない */ }
 }
 
-async function isAdminReq(req) {
+// 運営の呼び出しなら 'key'（管理キー）か 'session'（運営アカウントのログイン）を返す。ちがえば null。
+// 2026-12-10：運営アカウントのログインは、2段階認証を通ったものだけを運営として扱う。
+//   パスワードだけのログインでは、運営の操作はできない（管理キーの経路は今までどおり）。
+async function adminVia(req) {
   const ip = clientIp(req);
   const key = suppliedKey(req);
   const master = process.env.APPLY_KEY;
   if (key && master) {
     // 総当たり中の IP は、正しいキーでも通さない
-    if (await peekLimit(`adminkey:${ip}`, KEY_FAIL_LIMIT)) { await audit(req, 'blocked', 'key lockout'); return false; }
-    if (safeEqual(key, master)) { await audit(req, 'key'); return true; }
+    if (await peekLimit(`adminkey:${ip}`, KEY_FAIL_LIMIT)) { await audit(req, 'blocked', 'key lockout'); return null; }
+    if (safeEqual(key, master)) { await audit(req, 'key'); return 'key'; }
     await overLimit(`adminkey:${ip}`, KEY_FAIL_LIMIT, KEY_FAIL_WINDOW);
     await audit(req, 'denied', 'wrong key');
     // キーが違っても、管理者セッションがあればそちらで判定を続ける
   }
-  const userKey = await sessionUserKey(req);
-  if (ADMIN_USERS.includes(String(userKey || ''))) { await audit(req, 'session:' + userKey); return true; }
-  return false;
+  const s = await sessionInfo(req);
+  if (s.key && ADMIN_USERS.includes(s.key) && s.mfa) { await audit(req, 'session:' + s.key); return 'session'; }
+  return null;
 }
+const isAdminReq = async req => !!(await adminVia(req));
 
 // 500 を返すときに内部のエラー文を外へ出さない
 function serverError(res, e, where) {
@@ -113,6 +125,6 @@ function serverError(res, e, where) {
 }
 
 module.exports = {
-  isAdminReq, ADMIN_USERS, sessionUserKey, clientIp, overLimit, peekLimit, clearLimit,
+  isAdminReq, adminVia, ADMIN_USERS, sessionUserKey, sessionInfo, clientIp, overLimit, peekLimit, clearLimit,
   safeEqual, audit, serverError, redis,
 };

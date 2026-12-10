@@ -85,6 +85,21 @@
     <button class="go" id="go" type="submit">ログインする</button>
   </form>
 
+  <form id="form2" novalidate hidden>
+    <div class="fld">
+      <label for="code" id="codeLabel">認証アプリの6けたのコード</label>
+      <input id="code" type="text" inputmode="numeric" maxlength="20" placeholder="123456" autocomplete="one-time-code">
+      <div class="hint" id="codeHint">2段階認証を設定しているアカウントです。認証アプリに出ている数字を入れてください</div>
+    </div>
+    <button class="go" id="go2" type="submit">ログインする</button>
+    <p style="text-align:center;margin:14px 0 0;font-size:12px;font-weight:700;">
+      <a href="#" id="useBackup" style="color:var(--purple);">スマホが手元にないとき（予備コードを使う）</a>
+    </p>
+    <p style="text-align:center;margin:10px 0 0;font-size:12px;font-weight:700;">
+      <a href="#" id="back1" style="color:var(--muted);">← ニックネームの入力にもどる</a>
+    </p>
+  </form>
+
   <div class="note">
     ・パスワードは暗号化(ハッシュ化)して保存されます<br>
     ・メールアドレスの登録は不要です<br>
@@ -126,6 +141,59 @@
         body:JSON.stringify({action:mode,name,pass})});
       const d=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(d.error||'失敗しました');
+      if(d.need2fa){ticket=d.ticket;showStep2();go.disabled=false;return;}   // 2段階認証あり：コードの入力へ
+      await afterLogin();
+    }catch(ex){
+      showErr(ex.message==='Failed to fetch'?'通信に失敗しました。時間をおいてお試しください':ex.message);
+      go.disabled=false;
+    }
+  });
+
+  // ===== 2段階め（認証アプリの6けた／予備コード） =====
+  let ticket='', backupMode=false;
+  function showStep2(){
+    $('form').hidden=true;$('form2').hidden=false;
+    document.querySelector('.mode').style.display='none';document.querySelector('.sub').style.display='none';
+    $('title').textContent='2段階認証';
+    setBackup(false);$('code').value='';$('code').focus();
+  }
+  function showStep1(){
+    $('form2').hidden=true;$('form').hidden=false;
+    document.querySelector('.mode').style.display='';document.querySelector('.sub').style.display='';
+    ticket='';$('pass').value='';setMode('login');
+  }
+  function setBackup(on){
+    backupMode=on;
+    $('codeLabel').textContent=on?'予備コード':'認証アプリの6けたのコード';
+    $('code').placeholder=on?'XXXX-XXXX-XXXX':'123456';
+    $('code').setAttribute('inputmode',on?'text':'numeric');
+    $('codeHint').textContent=on?'設定したときに控えた予備コードを1つ入れてください。使ったコードは、もう使えません':'2段階認証を設定しているアカウントです。認証アプリに出ている数字を入れてください';
+    $('useBackup').textContent=on?'認証アプリの6けたを使う':'スマホが手元にないとき（予備コードを使う）';
+  }
+  $('useBackup').addEventListener('click',e=>{e.preventDefault();err.style.display='none';setBackup(!backupMode);$('code').value='';$('code').focus();});
+  $('back1').addEventListener('click',e=>{e.preventDefault();err.style.display='none';showStep1();});
+  $('form2').addEventListener('submit',async e=>{
+    e.preventDefault();
+    err.style.display='none';
+    const code=$('code').value.trim();
+    if(!code)return showErr(backupMode?'予備コードを入力してください':'6けたのコードを入力してください');
+    const go=$('go2');go.disabled=true;
+    try{
+      const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'login2',ticket,code})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok){
+        if(d.restart){showStep1();}
+        throw new Error(d.error||'失敗しました');
+      }
+      await afterLogin();
+    }catch(ex){
+      showErr(ex.message==='Failed to fetch'?'通信に失敗しました。時間をおいてお試しください':ex.message);
+      go.disabled=false;$('code').value='';
+    }
+  });
+
+  async function afterLogin(){
       // ローカルの♥/🔖とアカウントのコレクションをマージして引き継ぎ
       try{
         const g=k=>JSON.parse(localStorage.getItem(k)||'[]');
@@ -138,11 +206,7 @@
           body:JSON.stringify({action:'sync',likes,saves})});
       }catch(_){}
       location.href='./mypage.html';
-    }catch(ex){
-      showErr(ex.message==='Failed to fetch'?'通信に失敗しました。時間をおいてお試しください':ex.message);
-      go.disabled=false;
-    }
-  });
+  }
   function showErr(m){err.textContent=m;err.style.display='block';}
 </script>
 </body>

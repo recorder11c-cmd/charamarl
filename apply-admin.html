@@ -157,6 +157,9 @@
     <h1>管理操作ログ</h1>
     <p class="sub">管理APIへのアクセスと管理者ログインの記録（新しい200件）。身に覚えのない IP・時間帯・「denied / blocked」が続いていないかを確認してください。</p>
     <div id="auditList"></div>
+    <h1 style="margin-top:36px;">活動場所のリンクの変更</h1>
+    <p class="sub">作家さんの「活動場所のリンク」（作家ページから飛ぶ先）が変わった記録（新しい200件）。身に覚えのない行き先に変わっていないかを確認してください。</p>
+    <div id="linkLog"></div>
   </section>
 
   <button class="refresh" id="refresh">↻ 一覧を更新する</button>
@@ -188,7 +191,14 @@
     err.style.display='none';
     try{
       const r=await fetch('/api/apply?key='+encodeURIComponent(key));
-      if(r.status===403)throw new Error('アクセス権がありません。運営アカウントでログインするか（→ login.html）、キー付きURLで開いてください');
+      if(r.status===403){
+        let m='アクセス権がありません。運営アカウントでログインするか（→ login.html）、キー付きURLで開いてください';
+        try{
+          const me=(await _fetch('/api/auth').then(x=>x.json())).user;
+          if(me&&me.admin&&!me.mfa)m=me.twofa?'運営の操作には、2段階認証を通したログインが要ります。いちどログアウトして、ログインし直してください':'運営の操作には、2段階認証の設定が要ります。マイページ（mypage.html）のいちばん下「2段階認証」で設定してください';
+        }catch(_){}
+        throw new Error(m);
+      }
       if(!r.ok)throw new Error('読み込みに失敗しました ('+r.status+')');
       const d=await r.json();
       document.getElementById('tApply').textContent=d.count;document.getElementById('count').textContent=d.count;
@@ -354,7 +364,24 @@
   });
 
   // ===== 操作ログ =====
+  // 活動場所のリンクが変わった記録（だれの・いつ・前→後）
+  async function loadLinkLog(){
+    const el=document.getElementById('linkLog');
+    try{
+      const r=await fetch('/api/artist?log=1&key=');
+      if(!r.ok)throw new Error('記録の取得に失敗 ('+r.status+')');
+      const d=await r.json();
+      if(!d.list.length){el.innerHTML='<div class="empty" style="padding:24px;">変更の記録はまだありません</div>';return;}
+      const show=(u,l)=>u?esc(u)+(l?'（'+esc(l)+'）':''):'（なし）';
+      el.innerHTML=d.list.map(a=>`<div class="card">
+        <div><b>${esc(a.artistKey)}</b><span class="sub" style="margin-left:10px;">${fmt(a.ts)}　${a.by==='admin'?'運営が変更':'本人が変更'}</span></div>
+        <div class="sub" style="margin:6px 0 0;word-break:break-all;">前：${show(a.from,a.fromLabel)}</div>
+        <div style="margin:2px 0 0;word-break:break-all;font-weight:800;font-size:13px;">後：${show(a.to,a.toLabel)}</div>
+      </div>`).join('');
+    }catch(ex){el.innerHTML='<div class="empty" style="padding:24px;">'+esc(ex.message)+'</div>';}
+  }
   async function loadAudit(){
+    loadLinkLog();
     const el=document.getElementById('auditList');
     try{
       const r=await fetch('/api/auth?audit=1&key=');
@@ -405,12 +432,13 @@
         const hm=homes[uk]&&homes[uk].home?`<div class="sub" style="margin:2px 0 0;word-break:break-all;">活動場所: ${esc(homes[uk].home)}</div>`:(n?'<div class="sub" style="margin:2px 0 0;color:#c00;">活動場所: 未登録</div>':'');
         return `<div class="card" data-works="${n}" style="display:flex;align-items:center;gap:12px;">
           <div style="flex:1;min-width:0;">
-            <b>${esc(u.name)}</b>
+            <b>${esc(u.name)}</b>${u.twofa?'<span style="margin-left:8px;color:#6b3fd4;font-weight:800;font-size:11px;">🔐 2段階</span>':''}
             <span class="num" style="margin-left:10px;color:${n?'#0a0':'#c00'};font-weight:800;">作品 ${n}</span>
             ${lk}
             ${(disp[String(u.name||'').trim().toLowerCase()]&&disp[String(u.name||'').trim().toLowerCase()]!==u.name)?`<span class="sub" style="margin-left:8px;">掲載名: ${esc(disp[String(u.name||'').trim().toLowerCase()])}</span>`:''}
             ${hm}
             <div class="sub" style="margin:2px 0 0;">${u.created?fmt(u.created):'登録日不明'}</div>
+            ${u.twofa?`<button type="button" data-tfa="${esc(u.name)}" title="本人がスマホも予備コードもなくしたときに使います" style="margin-top:8px;min-height:36px;padding:0 14px;border:1.5px solid #6b3fd4;border-radius:18px;background:#fff;color:#6b3fd4;font-family:inherit;font-size:11px;font-weight:800;cursor:pointer;">2段階を外す</button>`:''}
           </div>
           <button class="del" data-user="${esc(u.name)}" title="このアカウントを削除">✕</button>
         </div>`;
@@ -418,6 +446,18 @@
     }catch(ex){err.textContent=ex.message;err.style.display='block';}
   }
   document.getElementById('userList').addEventListener('click',async e=>{
+    const tb=e.target.closest('button[data-tfa]');
+    if(tb){
+      const name=tb.dataset.tfa;
+      if(!confirm(`アカウント「${name}」の2段階認証を外します。\n本人がスマホも予備コードもなくしたときの操作です。ご本人からの連絡だと確かめましたか？\n外すと、パスワードだけでログインできるようになります。`))return;
+      tb.disabled=true;
+      const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'admin2fa_off',name,key})});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok){alert(d.error||'外せませんでした');tb.disabled=false;return;}
+      loadUsers();
+      return;
+    }
     const btn=e.target.closest('button[data-user]'); if(!btn)return;
     const name=btn.dataset.user;
     if(!confirm(`アカウント「${name}」を削除します。\n作品の掲載は消えません（掲載を消すときはギャラリー側で操作してください）。\nよろしいですか？`))return;
