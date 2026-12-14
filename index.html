@@ -1633,19 +1633,28 @@
     const imgEl=card.querySelector('.pin-img img');
     const m=imgEl && imgEl.getAttribute('src').match(/gallery_([a-z0-9]+)\.png/);
     const artId=forcedId||card.dataset.art||((m && ARTWORKS[m[1]])?m[1]:null);
+    // 手で置いたカードで、行き先が「このページの作品（?g=作品ID）」のもの（COLOR TAP の入口など）。
+    // 作品の一覧はあとから読み込むので、押された時点で作品があればその窓を開く。まだなければ、その行き先へ移る。
+    // これが無いと、絵を押しても何も起きない（スマホではボタンの帯も出ないので、入口が無くなる）。
+    const gm=!artId&&site&&String(site).match(/[?&]g=(g[a-f0-9]{12})(?![a-f0-9])/);
+    const gid=()=>(gm&&ARTWORKS[gm[1]])?gm[1]:null;
+    const openSelf=()=>{ const g=gid(); if(g)openArt(g); else if(/^https?:/.test(site))window.open(site,'_blank'); else location.href=site; };
     card.querySelectorAll('.act').forEach(btn=>btn.addEventListener('click',e=>{
       e.preventDefault();e.stopPropagation();const a=btn.dataset.act;
       if(a==='tap')window.open(card.dataset.tap||site,'_blank');
       else if(a==='share'){
-        if(artId){const w=ARTWORKS[artId];openShare(`${w.title} ${w.artist||''}`.trim(),artShareUrl(artId));}
+        const sid=artId||gid();
+        if(sid){const w=ARTWORKS[sid];openShare(`${w.title} ${w.artist||''}`.trim(),artShareUrl(sid));}
         else openShare('CHARAMARL',site||location.origin);
       }
+      else if(gm)openSelf();
       else if(site){
         if(window.cmOutClick)cmOutClick(site,{place:'pin',id:artId||'',artist:(card.querySelector('.pin-sub')||{}).textContent||''});
         window.open(outUrl(artId,site)||site,'_blank');
       }
     }));
     if(artId) card.addEventListener('click',()=>openArt(artId));
+    else if(site) card.addEventListener('click',openSelf);
   }
   document.querySelectorAll('.pin.art').forEach(card=>wireArtPin(card));
 
