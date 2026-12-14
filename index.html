@@ -295,16 +295,19 @@
   .pin.coming .ct .s{font-size:11px;color:#a98fc0;}
 
   /* TRENDING */
-  .rank-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
-  @media(max-width:900px){ .rank-grid{grid-template-columns:repeat(2,1fr);} }
+  /* 列は minmax(0,1fr)：1fr だけだと、長い名前（切れ目のない英字）が列を押し広げて、スマホでページ全体が横にはみ出す */
+  .rank-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+  @media(max-width:900px){ .rank-grid{grid-template-columns:repeat(2,minmax(0,1fr));} }
   .rank{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;align-items:center;gap:12px;position:relative;cursor:pointer;transition:transform .2s;}
   .rank:hover{transform:translateY(-3px);}
   .rank .no{position:absolute;top:10px;left:10px;width:22px;height:22px;border-radius:7px;background:#eee;color:#888;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;}
   .rank:nth-child(1) .no{background:var(--orange);color:#fff;}
   .rank:nth-child(2) .no,.rank:nth-child(3) .no{background:#333;color:#fff;}
   .rank img{width:60px;height:60px;object-fit:contain;flex-shrink:0;}
-  .rank .nm{font-size:14px;font-weight:900;}
-  .rank .cr{font-size:11px;color:var(--muted);}
+  .rank>div:last-child{min-width:0;}
+  .rank .nm{font-size:14px;font-weight:900;overflow-wrap:anywhere;}
+  .rank .cr{font-size:11px;color:var(--muted);overflow-wrap:anywhere;}
+  @media(max-width:480px){ .rank{padding:14px 10px 12px;gap:8px;} .rank img{width:48px;height:48px;} }
   .rank .lk{font-size:12px;font-weight:800;color:var(--orange);margin-top:3px;}
 
   /* CREATOR CTA */
