@@ -385,6 +385,7 @@
   .art-visit{display:block;text-align:center;background:#111;color:#fff;border-radius:26px;padding:14px;font-size:14px;font-weight:900;text-decoration:none;margin:10px 0 8px;transition:.18s;}
   .art-visit:hover{background:#333;}
   /* 副: 主が作品固有のときだけ、作家のホームを小さく */
+  .art-home[hidden]{display:none;}
   .art-home{display:block;text-align:center;color:#555;font-size:12px;font-weight:800;text-decoration:underline;text-underline-offset:3px;margin:0 0 18px;}
   .art-react-bottom{margin:16px 0 12px;}
   .art-goods{margin-top:12px;}
@@ -1494,6 +1495,7 @@
       var showHome=!!(a.site&&home&&home.home&&isG&&a.cat!=='INTERVIEW'&&home.home.replace(/\/$/,'')!==String(a.site).replace(/\/$/,'').split('?')[0]);
       ah.hidden=!showHome;
       if(showHome){ ah.href='/api/out?a='+encodeURIComponent(who.toLowerCase()); ah.textContent=(home.homeLabel?home.homeLabel:'作家の活動場所を見る')+' ↗'; ah.dataset.site=home.home; ah.dataset.art=curArt; ah.dataset.artistName=who; }
+      else{ ah.removeAttribute('href'); ah.dataset.site=''; ah.dataset.art=''; ah.dataset.artistName=''; }
     })();
     document.getElementById('aLikeCt').textContent=likeTotal(curArt);
     const lb=document.getElementById('aLike'); lb.classList.toggle('on',liked); lb.querySelector('.ic').textContent=liked?'♥':'♡';
