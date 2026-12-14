@@ -19,7 +19,11 @@ SKIP_CAT = ('INTERVIEW', 'EVENT')
 ROWS = {17: [5, 4, 4, 4], 16: [4, 4, 4, 4], 15: [5, 5, 5], 18: [5, 5, 4, 4], 19: [5, 5, 5, 4], 20: [5, 5, 5, 5],
         # 12点以下は3段・大きい枠（2026-11：新作が少ない月）
         7: [3, 2, 2], 8: [3, 3, 2], 9: [3, 3, 3], 10: [4, 3, 3], 11: [4, 4, 3], 12: [4, 4, 4],
-        13: [5, 4, 4], 14: [5, 5, 4]}
+        13: [5, 4, 4], 14: [5, 5, 4],
+        # 21〜30点は5段・小さい枠（2026-12：新作が26点の月）
+        21: [5, 4, 4, 4, 4], 22: [5, 5, 4, 4, 4], 23: [5, 5, 5, 4, 4], 24: [5, 5, 5, 5, 4], 25: [5, 5, 5, 5, 5],
+        26: [6, 5, 5, 5, 5], 27: [6, 6, 5, 5, 5], 28: [6, 6, 6, 5, 5], 29: [6, 6, 6, 6, 5], 30: [6, 6, 6, 6, 6]}
+SMALL_TW = 150  # 21点以上のときの枠の幅（6列・5段で、下のロゴに重ならない）
 BIG_TW = 258  # 12点以下のときの枠の幅（4列で1200pxに収まる）
 
 TPL = '''<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><style>
@@ -92,7 +96,7 @@ def main():
         raise SystemExit(f'{n}点：行の割り付けが未定義（ROWS に追加）')
     tmp = os.path.join(os.path.dirname(out), '.ichinohi_tmp')
     os.makedirs(tmp, exist_ok=True)
-    tw = BIG_TW if n <= 12 else 192
+    tw = BIG_TW if n <= 12 else (SMALL_TW if n >= 21 else 192)
     rot =[-2.2, 1.6, -1.2, 2.4, -1.8, 1.2]
     html_rows, i = '', 0
     for r in rows:
@@ -101,8 +105,12 @@ def main():
             w = works[i]
             p = os.path.join(tmp, f'{i:02d}.img')
             open(p, 'wb').write(urllib.request.urlopen(urllib.request.Request(w['img'], headers={'User-Agent': 'Mozilla/5.0'}), timeout=60).read())
-            cells += '<div class="t" style="transform:rotate({}deg)"><div class="im" style="background-image:url(file://{})"></div><div class="nm">{}</div></div>'.format(
-                rot[i % len(rot)], p, html.escape(w['artist']))
+            nm_style = ''
+            if n >= 21:  # 枠が小さいので、長い作家名は字を小さくして となりに被らないようにする
+                wl = sum(1 if ord(ch) > 0x2e7f else 0.58 for ch in w['artist'])
+                nm_style = ' style="margin:3px -10px 0;font-size:{}px"'.format(min(18, int((tw + 20) / wl)))
+            cells += '<div class="t" style="transform:rotate({}deg)"><div class="im" style="background-image:url(file://{})"></div><div class="nm"{}>{}</div></div>'.format(
+                rot[i % len(rot)], p, nm_style, html.escape(w['artist']))
             i += 1
         html_rows += f'<div class="row">{cells}</div>'
     page = os.path.join(tmp, 'page.html')
