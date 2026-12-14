@@ -49,6 +49,8 @@ const DEST = {
 // 一覧は tools/build_canvas.py が api/_lib/canvas_nfc.json に書き出す（絵を足して道具を回せば、ここも増える）。
 // アクキーと同じで、行き先はあとから変えられる・かざされた回数はキーごとに数える。
 try { Object.assign(DEST, require('./_lib/canvas_nfc.json')); } catch (_) {}
+// キャンバスに同梱するカードのQR（シールが読めないスマホ用・全作品で共通の1種類）→ アーティスト一覧
+DEST.cvcard = '/artist/?utm_source=card&utm_medium=canvas';
 
 const SITE = 'https://charamarl.com';
 
