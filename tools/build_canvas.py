@@ -562,7 +562,18 @@ def main():
     s2 = re.sub(r'(<span data-canvas-count>)[^<]*', lambda m: m.group(1) + f'作家{n_groups}組・{n_all}点', s2)
     if s2 != s:
         open('index.html', 'w', encoding='utf-8').write(s2)
-    print(f'{1 + len(artists)} ページ・products.js {len(works)} 行')
+    # キャンバスの裏に貼るNFCシールの行き先（/n/<キー> → その絵の作家のページ）。api/n.js が読む。
+    # キー＝品番の小文字（cv01 …）。スーさんは dino_<県>。行き先はあとから管理画面で変えられる（api/n.js の説明）。
+    nfc = {}
+    for w in works:
+        k = w['no'].lower()
+        nfc[k] = f"/artist/{w['slug']}.html?nfc=1&utm_source=nfc&utm_medium=canvas&utm_campaign={k}"
+    for w in dino_works():
+        nfc[w['key']] = f"/artist/{slugs['DinoRenny']}.html?nfc=1&utm_source=nfc&utm_medium=canvas&utm_campaign={w['key']}"
+    for k, to in nfc.items():
+        assert re.fullmatch(r'[a-z0-9_-]{1,40}', k) and os.path.exists(to.split('?')[0].lstrip('/')), f'NFC の行き先がありません: {k} {to}'
+    open('api/_lib/canvas_nfc.json', 'w', encoding='utf-8').write(json.dumps(nfc, ensure_ascii=False, indent=1) + '\n')
+    print(f'{1 + len(artists)} ページ・products.js {len(works)} 行・NFC の行き先 {len(nfc)} 件')
 
 
 if __name__ == '__main__':
