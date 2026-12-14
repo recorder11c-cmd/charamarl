@@ -51,6 +51,8 @@ const DEST = {
 try { Object.assign(DEST, require('./_lib/canvas_nfc.json')); } catch (_) {}
 // キャンバスに同梱するカードのQR（シールが読めないスマホ用・全作品で共通の1種類）→ アーティスト一覧
 DEST.cvcard = '/artist/?utm_source=card&utm_medium=canvas';
+// お礼のカード（どの商品にも入れる共通の1種類）のQR → トップ
+DEST.thanks = '/?utm_source=card&utm_medium=thanks';
 
 const SITE = 'https://charamarl.com';
 
