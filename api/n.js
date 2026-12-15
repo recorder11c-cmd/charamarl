@@ -76,6 +76,14 @@ function withOwner(dest, key) {
   return dest + (dest.includes('?') ? '&' : '?') + 'owner=' + tok;
 }
 
+// TAP PARADE（/meguri/）は、かざす・読みこむたびに1人目から始める。
+// 同じタブで同じURLを開き直すと、ブラウザは「再読みこみ」と見分けがつかず続きから出してしまうので、
+// 毎回ちがう使い捨ての目印 r を足す（数字に意味は無い・どこにも残さない）。
+function withRound(dest) {
+  if (!/^\/meguri\//.test(dest)) return dest;
+  return dest + (dest.includes('?') ? '&' : '?') + 'r=' + Math.random().toString(36).slice(2, 8);
+}
+
 async function redis(...cmd) {
   const res = await fetch(KV_URL, {
     method: 'POST',
@@ -141,7 +149,7 @@ module.exports = async (req, res) => {
       } catch (_) {}
     }
     res.setHeader('Cache-Control', 'no-store');
-    res.writeHead(302, { Location: SITE + withOwner(dest, c) });
+    res.writeHead(302, { Location: SITE + withRound(withOwner(dest, c)) });
     return res.end();
   } catch (e) {
     res.writeHead(302, { Location: SITE + '/' });

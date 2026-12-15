@@ -276,7 +276,7 @@
   function shuffle(a){for(var k=a.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1)),t=a[k];a[k]=a[j];a[j]=t;}return a;}
   function build(savedIds,savedI){
     var q=new URLSearchParams(location.search), g=q.get('g')||'', s=q.get('s')||'';
-    startKey=g+'|'+s;
+    startKey=g+'|'+s+'|'+(q.get('r')||'');
     var byId={};all.forEach(function(w){byId[w.id]=w;});
     if(savedIds&&savedIds.length){order=savedIds.map(function(id){return byId[id];}).filter(Boolean);i=Math.max(0,Math.min(savedI||0,order.length-1));}
     else{
@@ -302,8 +302,11 @@
     slugs=res[1]||{};
     all=((res[0]&&res[0].list)||[]).filter(function(w){return w&&w.id&&w.img&&w.artist&&(w.cat in RANK);});
     var saved=null;try{saved=JSON.parse(sessionStorage.getItem(KEY)||'null');}catch(e){}
-    var q=new URLSearchParams(location.search), key=(q.get('g')||'')+'|'+(q.get('s')||'');
-    if(saved&&saved.k===key&&saved.ids)build(saved.ids,saved.i);else build(null,0);
+    var q=new URLSearchParams(location.search), key=(q.get('g')||'')+'|'+(q.get('s')||'')+'|'+(q.get('r')||'');
+    /* 新しく開いたときは、いつも1人目から。開き直したとき・「戻る」で帰ってきたときだけ、続きから。
+       かざす・QRを読むたびに r（毎回ちがう目印）が変わるので、同じタブで読み直しても1人目から始まる。 */
+    var again=false;try{again=!!(history.state&&history.state.mg);if(!again)history.replaceState({mg:1},'');}catch(e){}
+    if(again&&saved&&saved.k===key&&saved.ids)build(saved.ids,saved.i);else build(null,0);
   }).catch(function(){err.hidden=false;});
 })();
 </script>
