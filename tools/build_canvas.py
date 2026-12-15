@@ -562,7 +562,7 @@ def main():
     s2 = re.sub(r'(<span data-canvas-count>)[^<]*', lambda m: m.group(1) + f'作家{n_groups}組・{n_all}点', s2)
     if s2 != s:
         open('index.html', 'w', encoding='utf-8').write(s2)
-    # キャンバスの裏に貼るNFCシールの行き先（/n/<キー> → 作家めぐり TAP ＝ /meguri/）。api/n.js が読む。
+    # キャンバスの裏に貼るNFCシールの行き先（/n/<キー> → TAP PARADE ＝ /meguri/）。api/n.js が読む。
     # g＝その絵（1枚目に出す）、s＝その絵の作家（g がギャラリーに無いときは、この作家の絵を1枚目に出す）。
     # キー＝品番の小文字（cv01 …）。スーさんは dino_<県>。行き先はあとから管理画面で変えられる（api/n.js の説明）。
     nfc = {}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>作家めぐり TAP — CHARAMARL</title>
+<title>TAP PARADE — CHARAMARL</title>
 <meta name="description" content="画面をタップするたびに、CHARAMARLの作家さんの作品が1点ずつ出てきます。">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#a855f7">
@@ -11,7 +11,7 @@
 <style>
   *{box-sizing:border-box;margin:0;padding:0;}
   [hidden]{display:none!important;}
-  .plus,#shout,#combo,#hint,#fin h1{paint-order:stroke fill;}
+  .plus,#shout,#combo,#hint,#fin h1,#title b,#title span{paint-order:stroke fill;}
   html,body{height:100%;overflow:hidden;overscroll-behavior:none;}
   body{--h:28;font-family:'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Helvetica Neue',Arial,sans-serif;color:#111;
     -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation;cursor:pointer;}
@@ -61,6 +61,12 @@
   #combo{position:fixed;right:14px;top:calc(82px + env(safe-area-inset-top));z-index:5;font-weight:900;font-size:22px;color:#fff;-webkit-text-stroke:1.5px #111;text-shadow:0 3px 0 #111;pointer-events:none;opacity:0;transform-origin:100% 50%;}
   #combo.go{animation:combo .9s ease-out both;}
   @keyframes combo{0%{opacity:0;transform:scale(.4);}18%{opacity:1;transform:scale(1.25) rotate(4deg);}60%{opacity:1;transform:scale(1) rotate(4deg);}100%{opacity:0;}}
+  #title{position:fixed;left:0;right:0;top:34%;z-index:8;text-align:center;pointer-events:none;opacity:0;}
+  #title b{display:block;font-weight:900;font-size:min(10.5vw,66px);line-height:1;letter-spacing:.01em;color:#ffe14a;-webkit-text-stroke:3px #111;text-shadow:0 7px 0 #111;white-space:nowrap;}
+  #title span{display:inline-block;margin-top:14px;font-weight:900;font-size:min(5vw,24px);color:#fff;-webkit-text-stroke:1.5px #111;text-shadow:0 3px 0 #111;}
+  #title.go{animation:title 2.1s cubic-bezier(.2,1.6,.4,1) both;}
+  #title.bye{animation:none;opacity:0;transition:opacity .12s;}
+  @keyframes title{0%{opacity:0;transform:scale(.2) rotate(-14deg);}14%{opacity:1;transform:scale(1.12) rotate(-5deg);}22%{transform:scale(1) rotate(-5deg);}78%{opacity:1;transform:scale(1) rotate(-5deg);}100%{opacity:0;transform:translateY(-40vh) scale(.6) rotate(-5deg);}}
   body.fever #bg{animation:hue .5s linear infinite;}
   body.fever #deck{animation:shake .12s linear infinite;}
   body.fever #rays{animation-duration:3s;}
@@ -102,6 +108,7 @@
 <div id="combo"></div>
 <main id="deck" class="works"></main>
 <div id="shout"></div>
+<div id="title"><b>TAP PARADE</b><span>作家さんが、つぎつぎ登場！</span></div>
 <canvas id="fx"></canvas>
 <footer>
   <div id="hint">TAP！</div>
@@ -125,6 +132,7 @@
   var $=function(id){return document.getElementById(id);};
   var deck=$('deck'), elN=$('n'), elTotal=$('total'), barFill=$('barFill'), toArtist=$('toArtist'), hint=$('hint'), hintSub=$('hintSub'),
       shoutEl=$('shout'), comboEl=$('combo'), sndBtn=$('snd'), fin=$('fin'), err=$('err'), fx=$('fx'), cx=fx.getContext('2d');
+  var titleEl=$('title');
   var order=[], slugs={}, i=0, done=false, last=0, combo=0, hue=28, startKey='';
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
   var COL=['#ff8a00','#e0355b','#a855f7','#ffe14a','#22c1ee','#35d07f','#ffffff'];
@@ -228,6 +236,7 @@
   }
   function next(x,y){
     var now=performance.now();if(done||!order.length||now-last<110)return;
+    titleEl.classList.add('bye');
     combo=(now-last<1100)?combo+1:1;last=now;
     if(i>=order.length-1){finish(x,y);return;}
     i++;show(x,y,false);
@@ -284,6 +293,7 @@
     if(!order.length){err.hidden=false;return;}
     elTotal.textContent=order.length;hint.textContent='TAP！';hintSub.textContent='タップで、つぎの作家さん';deck.innerHTML='';
     show(W/2,H/2,true);
+    if(i===0){titleEl.classList.remove('bye');titleEl.classList.remove('go');void titleEl.offsetWidth;titleEl.classList.add('go');burst(W/2,H*.4,reduce?8:46,13);}
   }
   Promise.all([
     fetch('/api/gallery').then(function(r){if(!r.ok)throw new Error('gallery');return r.json();}),

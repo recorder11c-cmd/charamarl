@@ -45,7 +45,7 @@ const DEST = {
   junkeeees: '/tap/junkeeees.html?nfc=1',
 };
 
-// キャンバスアート（裏の木枠に貼るNFCシール）: /n/cv01 … /n/dino_kyoto … → 作家めぐり TAP（/meguri/）。その絵が1枚目に出て、タップで作家を1人ずつめぐる。
+// キャンバスアート（裏の木枠に貼るNFCシール）: /n/cv01 … /n/dino_kyoto … → TAP PARADE（/meguri/）。その絵が1枚目に出て、タップで作家を1人ずつめぐる。
 // 一覧は tools/build_canvas.py が api/_lib/canvas_nfc.json に書き出す（絵を足して道具を回せば、ここも増える）。
 // アクキーと同じで、行き先はあとから変えられる・かざされた回数はキーごとに数える。
 try { Object.assign(DEST, require('./_lib/canvas_nfc.json')); } catch (_) {}
