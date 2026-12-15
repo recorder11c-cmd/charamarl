@@ -172,7 +172,19 @@
     g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol||.17,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);
     o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.03);}catch(e){}}
   var SCALE=[0,2,4,7,9];
-  function blip(step){var k=step%15,s=-9+SCALE[k%5]+12*Math.floor(k/5);note(s,0,.17);note(s+12,.035,.11,'sine',.07);}
+  /* 12月1日〜25日は、タップ1回で「ジングルベル」の音を1つずつ鳴らす（リズムよくタップすると曲になる）。ほかの時期は、のぼっていく音階 */
+  var XMAS=(function(){var d=new Date();return d.getMonth()===11&&d.getDate()<=25;})();
+  var C=3,D=5,E=7,F=8,G=10;
+  var SONG=[E,E,E, E,E,E, E,G,C,D,E, F,F,F,F,F,E,E,E,E,E,D,D,E,D,G, E,E,E, E,E,E, E,G,C,D,E, F,F,F,F,F,E,E,E,E,G,G,F,D,C];
+  function bell(semi,t0,long){var d=long?1.3:.6;note(semi,t0,d,'sine',.2);note(semi+12,t0,d*.5,'sine',.07);note(semi+19,t0,d*.3,'sine',.03);}
+  function blip(step){
+    if(XMAS){bell(SONG[(step-1)%SONG.length],0);return;}
+    var k=step%15,s=-9+SCALE[k%5]+12*Math.floor(k/5);note(s,0,.17);note(s+12,.035,.11,'sine',.07);}
+  function ending(played){
+    if(!XMAS){jingle([3,7,10,15,19,22],.09);return;}
+    var rest=SONG.slice(played%SONG.length);if(!rest.length||rest.length>12)rest=[G,G,F,D,C];
+    for(var k=0;k<rest.length;k++)bell(rest[k],.12+k*.21,k===rest.length-1);
+  }
   function jingle(list,gap){for(var k=0;k<list.length;k++)note(list[k],k*gap,.22,'square',.09);}
   function buzz(p){try{if(navigator.vibrate)navigator.vibrate(p);}catch(e){}}
 
@@ -229,7 +241,7 @@
   var feverT=0;
   function fever(n){
     replay(shoutEl,n+'人！');document.body.classList.add('fever');rain(90);burst(W/2,H*.42,70,16);
-    jingle([3,7,10,15],.07);buzz([20,30,20,30,40]);
+    if(!XMAS)jingle([3,7,10,15],.07);buzz([20,30,20,30,40]);
     clearTimeout(feverT);feverT=setTimeout(function(){document.body.classList.remove('fever');},1500);
   }
   var goT=0;
@@ -237,7 +249,7 @@
     done=true;store(null);$('finN').textContent=order.length;fin.hidden=false;
     document.body.classList.add('fever');setTimeout(function(){document.body.classList.remove('fever');},1600);
     burst(x,y,60,16);rain(160);setTimeout(function(){rain(120);},500);setTimeout(function(){rain(120);},1100);
-    jingle([3,7,10,15,19,22],.09);buzz([30,40,30,40,30,40,90]);
+    ending(i);buzz([30,40,30,40,30,40,90]);
     ev('meguri_done',{n:order.length});
     goT=setTimeout(function(){location.href=LIST;},3000);
   }
