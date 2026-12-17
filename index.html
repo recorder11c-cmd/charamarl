@@ -1653,7 +1653,7 @@
       else if(gm)openSelf();
       else if(site){
         if(window.cmOutClick)cmOutClick(site,{place:'pin',id:artId||'',artist:(card.querySelector('.pin-sub')||{}).textContent||''});
-        window.open(outUrl(artId,site)||site,'_blank');
+        window.open((window.cmOutMark||String)(outUrl(artId,site)||site),'_blank');
       }
     }));
     if(artId) card.addEventListener('click',()=>openArt(artId));

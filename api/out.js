@@ -2,6 +2,12 @@
 // 承認済みギャラリー作品の外部リンクへ302リダイレクトしつつ、作品別・作家別の送客数をカウントする。
 // URLはRedis上の登録リンクのみ(オープンリダイレクト防止のため to= は受け付けない)。
 // カウント: out:{galleryId} / out:artist:{artistKey} / out:total
+//
+// 数えるのは「人が開いたとき」だけ（2026-12-17）。検索エンジンなどの巡回・リンクの下見・GET 以外は、行き先には送るが送客に数えない。
+//   それまでは開かれた回数をそのまま数えていたので、巡回が作品ページをたどるたびに +1 されていた。
+// 内わけ（日ごと・日本時間）は別の場所に持つ: outx:hum:d:{YYYYMMDD}（数えた）/ outx:mark:d:{…}（そのうち、ページの上で押された印つき）
+//   / outx:bot:d:{…}（数えなかった）/ outx:bot:total / outx:bot:ua（巡回の種類ごと）
+//   読む: GET /api/out?daily=1（運営だけ）
 
 const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -14,6 +20,32 @@ async function redis(...cmd) {
   });
   if (!res.ok) throw new Error(`KV error ${res.status}`);
   return (await res.json()).result;
+}
+
+// 巡回の見分け。名前の分かるものは種類ごとに、それ以外の「〜bot／crawler／spider」などは other にまとめる（種類が際限なく増えないように）
+const BOT_NAMES = ['googlebot', 'google-inspectiontool', 'googleother', 'adsbot', 'mediapartners', 'apis-google', 'feedfetcher', 'bingbot', 'bingpreview', 'msnbot',
+  'yandex', 'baiduspider', 'duckduckbot', 'duckassistbot', 'slurp', 'sogou', 'applebot', 'petalbot', 'ahrefs', 'semrush', 'mj12bot', 'dotbot', 'dataforseo',
+  'bytespider', 'gptbot', 'oai-searchbot', 'chatgpt-user', 'claudebot', 'claude-web', 'anthropic', 'perplexity', 'ccbot', 'amazonbot', 'meta-externalagent',
+  'facebookexternalhit', 'facebot', 'twitterbot', 'slackbot', 'discordbot', 'telegrambot', 'whatsapp', 'linkedinbot', 'pinterestbot', 'line-poker', 'hatena',
+  'ia_archiver', 'archive.org_bot', 'uptimerobot', 'pingdom', 'lighthouse', 'pagespeed', 'headlesschrome', 'phantomjs', 'vercel'];
+const BOT_GENERIC = /(?<!cu)bot\b|crawl|spider|scraper|python-|curl\/|wget|go-http-client|java\/|okhttp|axios|node-fetch|undici|libwww|httpclient|scrapy|aiohttp|ruby|perl|php\//i;
+function botKind(req) {
+  if (req.method && req.method !== 'GET') return 'method';
+  const h = req.headers || {};
+  if (/prefetch|preview|prerender/i.test([h['sec-purpose'], h['purpose'], h['x-purpose'], h['x-moz']].filter(Boolean).join(' '))) return 'prefetch';
+  const ua = String(h['user-agent'] || '').toLowerCase();
+  if (!ua) return 'empty';
+  for (const n of BOT_NAMES) if (ua.includes(n)) return n;
+  return BOT_GENERIC.test(ua) ? 'other' : '';
+}
+const jstDay = () => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+// 内わけを書く。失敗しても行き先には送る
+async function tally(kind, marked) {
+  const d = jstDay();
+  try {
+    if (kind) await Promise.all([redis('INCR', `outx:bot:d:${d}`), redis('INCR', 'outx:bot:total'), redis('HINCRBY', 'outx:bot:ua', kind, 1)]);
+    else await Promise.all([redis('INCR', `outx:hum:d:${d}`)].concat(marked ? [redis('INCR', `outx:mark:d:${d}`)] : []));
+  } catch (e) {}
 }
 
 module.exports = async (req, res) => {
@@ -33,8 +65,31 @@ module.exports = async (req, res) => {
         keys.forEach((k, i) => { out[k.slice(4)] = Number(vals[i]) || 0; });
       }
       res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('X-Out-Rule', 'human-only');
       return res.status(200).json(out);
     }
+
+    // 管理用: 日ごとの内わけ GET /api/out?daily=1 → { hum:{日:数}, mark:{…}, bot:{…}, botTotal, botUa:{種類:数} }
+    if (req.query && req.query.daily) {
+      const { isAdminReq } = require('./_lib/admin.js');
+      if (!(await isAdminReq(req))) return res.status(403).json({ error: 'forbidden' });
+      let cursor = '0'; const keys = [];
+      do {
+        const r = await redis('SCAN', cursor, 'MATCH', 'outx:*:d:*', 'COUNT', '200');
+        cursor = String(r[0]);
+        keys.push(...r[1]);
+      } while (cursor !== '0');
+      const o = { hum: {}, mark: {}, bot: {}, botTotal: 0, botUa: {} };
+      if (keys.length) {
+        const vals = await redis('MGET', ...keys);
+        keys.forEach((k, i) => { const m = /^outx:(hum|mark|bot):d:(\d{8})$/.exec(k); if (m) o[m[1]][m[2]] = Number(vals[i]) || 0; });
+      }
+      o.botTotal = Number(await redis('GET', 'outx:bot:total')) || 0;
+      const ua = (await redis('HGETALL', 'outx:bot:ua')) || [];
+      for (let i = 0; i + 1 < ua.length; i += 2) o.botUa[ua[i]] = Number(ua[i + 1]) || 0;
+      return res.status(200).json(o);
+    }
+    const bot = botKind(req), marked = String((req.query && req.query.c) || '') === '1';
 
     // 管理用: 集計一覧 GET /api/out?stats=1&key=...
     if (req.query && req.query.stats) {
@@ -63,7 +118,8 @@ module.exports = async (req, res) => {
       let home = '';
       try { home = String((JSON.parse(rawA) || {}).home || ''); } catch (e) {}
       if (!/^https?:\/\//.test(home)) return res.redirect(302, 'https://charamarl.com/');
-      try { await redis('INCR', `out:home:${a}`); await redis('INCR', `out:artist:${a}`); await redis('INCR', 'out:total'); } catch (e) {}
+      if (!bot) { try { await redis('INCR', `out:home:${a}`); await redis('INCR', `out:artist:${a}`); await redis('INCR', 'out:total'); } catch (e) {} }
+      await tally(bot, marked);
       // Instagram / X はutmを読まないうえ、アプリのディープリンクが余計なクエリで崩れることがあるので付けない(2026-10-17)
       try { const u = new URL(home); if (!/(^|\.)(instagram\.com|x\.com|twitter\.com|threads\.net)$/.test(u.hostname) && !u.searchParams.has('utm_source')) { u.searchParams.set('utm_source', 'charamarl'); u.searchParams.set('utm_medium', 'referral'); } home = u.toString(); } catch (e) {}
       return res.redirect(302, home);
@@ -78,12 +134,15 @@ module.exports = async (req, res) => {
     if (item.status !== 'approved' || !/^https?:\/\//.test(link)) {
       return res.redirect(302, 'https://charamarl.com/');
     }
-    // 計測(失敗してもリダイレクトは通す)
-    try {
-      await redis('INCR', `out:${g}`);
-      if (item.artistKey) await redis('INCR', `out:artist:${item.artistKey}`);
-      await redis('INCR', 'out:total');
-    } catch (e) {}
+    // 計測(失敗してもリダイレクトは通す)。巡回は数えない
+    if (!bot) {
+      try {
+        await redis('INCR', `out:${g}`);
+        if (item.artistKey) await redis('INCR', `out:artist:${item.artistKey}`);
+        await redis('INCR', 'out:total');
+      } catch (e) {}
+    }
+    await tally(bot, marked);
     // utm付与(既にクエリがあるURLにも対応)
     try {
       const u = new URL(link);

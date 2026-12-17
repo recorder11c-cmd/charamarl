@@ -57,6 +57,15 @@ window.cmEvent=function(name,params){try{if(window.gtag)window.gtag('event',name
   }catch(e){}
 })();
 
+// ===== 送客のリンクに「ページの上で押された」印を付ける =====
+// /api/out?… のリンクは、押した瞬間に &c=1 を足す。リンクをたどるだけの巡回には付かないので、あとで人の数と見比べられる。
+window.cmOutMark=function(u){ u=String(u||''); return (/\/api\/out\?/.test(u) && !/[?&]c=1(&|$)/.test(u)) ? u+'&c=1' : u; };
+(function(){
+  function mark(e){ try{ var a=e.target&&e.target.closest&&e.target.closest('a[href*="/api/out?"]'); if(a){ var h=a.getAttribute('href'), m=window.cmOutMark(h); if(m!==h) a.setAttribute('href',m); } }catch(_){} }
+  ['pointerdown','touchstart','mousedown','click','auxclick','contextmenu'].forEach(function(t){ document.addEventListener(t,mark,true); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Enter') mark(e); },true);
+})();
+
 // ===== 送客ボタンの分割計測 =====
 // /api/out は「何人送ったか」しか出せない(リダイレクト先が1本しか登録できないため)。
 // 作家さんに「どこへ送ったのか」を返せるように、行き先の種別をGA4側で分ける。

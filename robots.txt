@@ -38,6 +38,10 @@ Disallow: /
 # 通常の検索エンジンは許可
 User-agent: *
 Allow: /
+# 数を数えながら転送する入口は、たどらない（たどると、開かれた回数が増えてしまう）
+Disallow: /api/out
+Disallow: /api/go
+Disallow: /n/
 
 # 検索エンジン向け（2026-09-21 追加。それまで sitemap が無く、作品126点に固有URLも無かった）
 Sitemap: https://charamarl.com/sitemap.xml
