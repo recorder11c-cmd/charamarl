@@ -52,6 +52,12 @@
   .sh-row button.line{background:#06c755;color:#fff;}
   .sh-close{display:block;width:100%;margin-top:12px;background:none;border:none;color:var(--muted);font:inherit;font-size:13px;font-weight:700;padding:8px;cursor:pointer;}
   .char-visual img{width:88%;height:88%;object-fit:contain;}
+  .char-visual.ph img{width:100%;height:100%;object-fit:cover;}
+  .pv-row{display:flex;gap:12px;justify-content:center;margin-top:14px;}
+  .pv-row button{background:none;border:none;padding:0;font:inherit;color:var(--muted);font-size:11px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;}
+  .pv-row img{width:64px;height:64px;object-fit:cover;border-radius:12px;background:#fff;border:3px solid transparent;display:block;}
+  .pv-row button.on{color:var(--text);} .pv-row button.on img{border-color:var(--accent);}
+  .card .ph-b{font-size:10px;font-weight:800;margin-top:3px;color:#2fbf6b;}
   .tag-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
   .tag{background:rgba(255,255,255,.07);color:var(--muted);font-size:11px;padding:4px 12px;border-radius:12px;letter-spacing:.04em;}
   .char-info h1{font-size:clamp(28px,6vw,44px);font-weight:900;letter-spacing:.02em;margin-bottom:8px;}
@@ -128,8 +134,9 @@
 </header>
 <div class="strip-wrap"><div data-campaign-strip hidden></div></div>
 <div class="char-hero">
-  <div class="char-visual"><img src="../img/canvas/a/utsu_1.jpg" alt="無題" id="charImg">
+  <div><div class="char-visual" id="charVisual"><img src="../img/canvas/a/utsu_1.jpg" alt="無題" id="charImg">
     <button class="share-btn" id="shareBtn" type="button" aria-label="この絵をシェア">🚀 シェア</button></div>
+    <div class="pv-row" id="pvRow" hidden></div></div>
   <div class="char-info">
     <div class="tag-row"><span class="tag">恋するウツウツ</span><span class="tag">キャンバスアート</span><span class="tag">100×100×37mm</span><span class="tag">4点</span></div>
     <h1>キャンバスアート</h1>
@@ -232,7 +239,8 @@ WORKS.forEach((w, i) => {
     + '<div class="nm">' + esc(w.d ? w.d.name : w.title) + '</div>'
     + '<div class="by">' + esc(w.d ? '旅する恐竜スーさん' : w.no) + '</div>'
     + '<div class="pr">' + yen(PRICE) + '</div>'
-    + (w.d ? '<div class="st' + (w.d.stock > 0 ? ' in' : '') + '">' + (w.d.stock > 0 ? '在庫あり' : '受注生産') + '</div>' : '');
+    + (w.d ? '<div class="st' + (w.d.stock > 0 ? ' in' : '') + '">' + (w.d.stock > 0 ? '在庫あり' : '受注生産') + '</div>' : '')
+    + (w.photos && w.photos.length ? '<div class="ph-b">📷 実物の写真あり</div>' : '');
   card.addEventListener('click', () => pick(i, true));
   grid.appendChild(card);
 });
@@ -241,7 +249,7 @@ function pick(i, byUser){
   selected = WORKS[i];
   const w = selected;
   document.querySelectorAll('.card').forEach(c => c.classList.toggle('selected', c.dataset.key === w.key));
-  const im = document.getElementById('charImg'); im.src = '../' + w.img; im.alt = w.title;
+  showView(w, 0);
   document.getElementById('selTitle').textContent = w.title;
   document.getElementById('selBy').textContent = w.d ? 'by DinoRenny　' + (w.d.stock > 0 ? '在庫あり' : '受注生産') : 'by ' + w.artist + '　品番 ' + w.no;
   const n = document.getElementById('selNote'); n.hidden = !w.note; n.textContent = w.note || '';
@@ -258,6 +266,23 @@ function pick(i, byUser){
     document.querySelector('.char-hero').scrollIntoView({behavior: calm ? 'auto' : 'smooth', block:'start'});
     track('view_product');
   }
+}
+// 実物の写真がある絵は、上の絵の下に「絵柄／実物」の切り替えを出す（写真は切る・縮めるだけ）
+function showView(w, j){
+  const im = document.getElementById('charImg'), box = document.getElementById('charVisual'), row = document.getElementById('pvRow');
+  const ps = w.photos || [];
+  if (j > ps.length) j = 0;
+  im.src = '../' + (j ? ps[j - 1] : w.img); im.alt = w.title + (j ? '（実物の写真）' : '');
+  box.classList.toggle('ph', j > 0);
+  row.hidden = !ps.length; row.innerHTML = '';
+  if (!ps.length) return;
+  [w.thumb].concat(ps.map(p => p.replace(/\.jpg$/, '_s.jpg'))).forEach((src, k) => {
+    const b = document.createElement('button'); b.type = 'button'; if (k === j) b.className = 'on';
+    b.innerHTML = '<img src="../' + esc(src) + '" alt="">' + (k ? '実物' : '絵柄');
+    b.setAttribute('aria-label', k ? '実物の写真 ' + k : '絵柄'); b.setAttribute('aria-pressed', k === j ? 'true' : 'false');
+    b.addEventListener('click', () => { showView(w, k); if (k) track('view_canvas_photo'); });
+    row.appendChild(b);
+  });
 }
 // スーさん（w.d がある行）は dino-canvas.html と同じ商品。品名・符号・発送の文をそろえる
 const DINO = 'dino_canvas', DINO_NAME = '旅する恐竜スーさん';

@@ -164,10 +164,9 @@ const colors = [
  {"key":"wakayama","name":"和歌山","accent":"#ff5aa8","stock":1,
   "title":"旅する恐竜スーさん＠和歌山 みかんコラボ","lead":"和歌山の実り × 恐竜 × ポップアート",
   "desc":"恐竜が、みかんの箱をかかえてる。頭にもひとつ、のせています。"},
- {"key":"kagoshima","name":"鹿児島","accent":"#6fd14f","stock":0,"photo":false,
+ {"key":"kagoshima","name":"鹿児島","accent":"#6fd14f","stock":0,
   "title":"旅する恐竜スーさん＠鹿児島 黒豚コラボ","lead":"鹿児島の大地 × 恐竜 × ポップアート",
-  "desc":"黒い恐竜が、黒豚に変身。鼻息あらく、うしろでは山がもくもくと煙をあげています。",
-  "note":"※ 新作のため、いまは絵柄を載せています。キャンバスの作りは、ほかのご当地と同じです。"}];
+  "desc":"黒い恐竜が、黒豚に変身。鼻息あらく、うしろでは山がもくもくと煙をあげています。"}];
 // 実物の写真があるものは写真を、まだ無いもの（photo:false）は絵柄を見せる
 const pic = c => (c.photo === false ? 'dino_' : 'photo_') + c.key + '.jpg';
 const HERO_COLOR = null; // 全種販売（リクエスト制なし）
