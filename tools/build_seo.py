@@ -485,7 +485,8 @@ def build_artist_static(ctx, check):
 # ---- 作家のシェア用ページ ----
 A_DIR, A_IMG = 'a', 'img/og/a'
 # 表示名を変えた作家:  前の名前 → 今の名前
-RENAMED = {'株式会社トゥインキィープロジェクト': 'トゥインキィー（TWINKII）'}
+RENAMED = {'株式会社トゥインキィープロジェクト': 'トゥインキィー（TWINKII）',
+           'オートミール': 'ペロ猫ファクトリー'}
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mplus900.ttf')
 
 def slug(name):
