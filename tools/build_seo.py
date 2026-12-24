@@ -136,7 +136,7 @@ STYLE = """<style>
 </style>"""
 FOOT = ('<footer>\n  <a href="/characters/keyrings.html">アクリルキーホルダー</a> ・ <a href="/characters/pins.html">ピンズ</a> ・ '
         '<a href="/artist/">アーティスト一覧</a> ・ <a href="/join.html">作家登録</a> ・ <a href="/about.html">ABOUT</a><br>\n'
-        '  © 2026 CHARAMARL / レコルダ合同会社\n</footer>')
+        '  © 2026 CHARAMARL\n</footer>')
 HEAD_JS = ('<script defer src="/_vercel/insights/script.js"></script>\n<script src="/js/ga.js"></script>\n'
            '<script src="/js/protect.js"></script>')
 NOTE = ('  <div class="note">\n    CHARAMARLは、キャラクターたちが集まる小さな市場です。掲載は無料。<br>\n'
