@@ -35,9 +35,9 @@ function cleanUrl(v) {
   return u;
 }
 
-// 自分（アカウントキー k）の作品の表示名。一覧は gal:ids（新しい順200件）から読む。
+// 自分（アカウントキー k）の作品の表示名。一覧は gal:ids（新しい順・全件）から読む。
 async function ownedBrands(k) {
-  const ids = (await redis('LRANGE', 'gal:ids', '0', '199')) || [];
+  const ids = (await redis('LRANGE', 'gal:ids', '0', '-1')) || [];
   if (!ids.length) return { works: 0, brands: [] };
   const raw = await redis('MGET', ...ids.map(id => `gal:${id}`));
   const brands = new Set(); let works = 0;

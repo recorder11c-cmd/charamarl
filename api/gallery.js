@@ -61,7 +61,8 @@ function readPublishAt(v) {
 }
 
 async function loadAll() {
-  const ids = (await redis('LRANGE', 'gal:ids', '0', '199')) || [];
+  // 上限なしで全件読む。200件どまりにしていたため、201点目の登録で古い作品が一覧から外れた（2026-12-24）。
+  const ids = (await redis('LRANGE', 'gal:ids', '0', '-1')) || [];
   if (!ids.length) return [];
   const raw = await redis('MGET', ...ids.map(id => `gal:${id}`));
   return raw.map(s => { try { return JSON.parse(s); } catch { return null; } }).filter(Boolean);
