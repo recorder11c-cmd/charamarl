@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  <url><loc>https://charamarl.com/</loc><lastmod>2026-12-23</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://charamarl.com/</loc><lastmod>2026-12-24</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
   <url><loc>https://charamarl.com/characters/keyrings.html</loc><lastmod>2026-11-19</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://charamarl.com/characters/pins.html</loc><lastmod>2026-12-09</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>https://charamarl.com/run.html</loc><lastmod>2026-11-11</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
@@ -11,6 +11,7 @@
   <url><loc>https://charamarl.com/terms.html</loc><lastmod>2026-09-08</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://charamarl.com/privacy.html</loc><lastmod>2026-09-13</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
   <url><loc>https://charamarl.com/tokushoho.html</loc><lastmod>2026-09-28</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://charamarl.com/w/g0b35779d4ac3.html</loc><lastmod>2026-12-24</lastmod><changefreq>monthly</changefreq><priority>0.7</priority><image:image><image:loc>https://nimk6htbpie0n8bh.public.blob.vercel-storage.com/gallery/g0b35779d4ac3.jpg</image:loc><image:title>ちびココットたちのクリスマス（コジット）</image:title></image:image></url>
   <url><loc>https://charamarl.com/w/g66f22bfa2276.html</loc><lastmod>2026-12-21</lastmod><changefreq>monthly</changefreq><priority>0.7</priority><image:image><image:loc>https://nimk6htbpie0n8bh.public.blob.vercel-storage.com/gallery/g66f22bfa2276.jpg</image:loc><image:title>for santasan（Beerno Mocca）</image:title></image:image></url>
   <url><loc>https://charamarl.com/w/g1db7a82c8cae.html</loc><lastmod>2026-12-18</lastmod><changefreq>monthly</changefreq><priority>0.7</priority><image:image><image:loc>https://nimk6htbpie0n8bh.public.blob.vercel-storage.com/gallery/g1db7a82c8cae.png</image:loc><image:title>ぽやんとカピやん（ぽやん）</image:title></image:image></url>
   <url><loc>https://charamarl.com/w/g8bd7092ecb99.html</loc><lastmod>2026-12-18</lastmod><changefreq>monthly</changefreq><priority>0.7</priority><image:image><image:loc>https://nimk6htbpie0n8bh.public.blob.vercel-storage.com/gallery/g8bd7092ecb99.png</image:loc><image:title>PUNKY SANTA（ahoyoung）</image:title></image:image></url>
@@ -210,8 +211,7 @@
   <url><loc>https://charamarl.com/w/gf93c2936eb02.html</loc><lastmod>2026-08-23</lastmod><changefreq>monthly</changefreq><priority>0.7</priority><image:image><image:loc>https://nimk6htbpie0n8bh.public.blob.vercel-storage.com/gallery/gf93c2936eb02_1787013245060.png</image:loc><image:title>愛してやまない音楽 J-ROCK（ahoyoung）</image:title></image:image></url>
   <url><loc>https://charamarl.com/w/g4df484fa9830.html</loc><lastmod>2026-11-24</lastmod><changefreq>monthly</changefreq><priority>0.7</priority><image:image><image:loc>https://nimk6htbpie0n8bh.public.blob.vercel-storage.com/gallery/g4df484fa9830_1795519389884.jpg</image:loc><image:title>Pizza Boy（CryptoSuperHeroes）</image:title></image:image></url>
   <url><loc>https://charamarl.com/w/g864afff63fcd.html</loc><lastmod>2026-08-14</lastmod><changefreq>monthly</changefreq><priority>0.7</priority><image:image><image:loc>https://nimk6htbpie0n8bh.public.blob.vercel-storage.com/gallery/g864afff63fcd_1786672728105.png</image:loc><image:title>Ultimate Man（CryptoSuperHeroes）</image:title></image:image></url>
-  <url><loc>https://charamarl.com/w/g0f967f4079a7.html</loc><lastmod>2026-09-10</lastmod><changefreq>monthly</changefreq><priority>0.7</priority><image:image><image:loc>https://nimk6htbpie0n8bh.public.blob.vercel-storage.com/gallery/g0f967f4079a7.png</image:loc><image:title>no way（ahoyoung）</image:title></image:image></url>
-  <url><loc>https://charamarl.com/artist/</loc><lastmod>2026-12-23</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://charamarl.com/artist/</loc><lastmod>2026-12-24</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://charamarl.com/artist/akira.html</loc><lastmod>2026-09-15</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://charamarl.com/artist/beerno-mocca.html</loc><lastmod>2026-12-21</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://charamarl.com/artist/charamarl.html</loc><lastmod>2026-12-03</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
@@ -248,7 +248,7 @@
   <url><loc>https://charamarl.com/artist/kagechiyo.html</loc><lastmod>2026-09-18</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://charamarl.com/artist/colorful-magic.html</loc><lastmod>2026-08-22</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://charamarl.com/artist/gangurien.html</loc><lastmod>2026-11-04</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://charamarl.com/artist/cozit.html</loc><lastmod>2026-12-13</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://charamarl.com/artist/cozit.html</loc><lastmod>2026-12-24</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://charamarl.com/artist/chinchillo.html</loc><lastmod>2026-09-04</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://charamarl.com/artist/tenten.html</loc><lastmod>2026-09-14</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://charamarl.com/artist/twinkii-project.html</loc><lastmod>2026-12-08</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>
