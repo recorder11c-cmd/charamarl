@@ -122,6 +122,48 @@ test('adminrename：使われている名前・運営の名前・無いアカウ
   assert.ok(S.has('user:赤猫かるま'));
 });
 
+test('adminrename：新しい名前が空のアカウントで使われている → 様子を返す。overEmpty で、消してから付け替える', async () => {
+  await seed();
+  const reg = await post({ action: 'register', name: 'だんな', pass: 'another-pass-9' }, { 'x-real-ip': '10.0.0.6' });   // 本人が先に新規登録した
+  const tok2 = cookieOf(reg);
+  S.set('user:だんな:col', JSON.stringify({ likes: ['g1', 'g2'], saves: ['g3'] }));
+  const d1 = await post({ action: 'adminrename', name: '赤猫かるま', to: 'だんな', dry: true });
+  assert.equal(d1.status, 409);
+  assert.equal(d1.body.canOverEmpty, true);
+  assert.equal(d1.body.target.name, 'だんな'); assert.equal(d1.body.target.likes, 2); assert.equal(d1.body.target.saves, 1); assert.equal(d1.body.target.works, 0);
+  assert.ok(d1.body.target.created > 0);
+  assert.ok(!JSON.stringify(d1.body).includes('hash') && !JSON.stringify(d1.body).includes('salt'));
+  assert.equal((await post({ action: 'adminrename', name: '赤猫かるま', to: 'だんな' })).status, 409);              // overEmpty なしでは断る
+  const d2 = await post({ action: 'adminrename', name: '赤猫かるま', to: 'だんな', dry: true, overEmpty: true });
+  assert.equal(d2.status, 200); assert.equal(d2.body.plan.replaces.likes, 2);
+  assert.ok(S.has('user:赤猫かるま') && S.has('sess:' + tok2));                                                      // dry では何も変えない
+  const r = await post({ action: 'adminrename', name: '赤猫かるま', to: 'だんな', overEmpty: true });
+  assert.equal(r.status, 200);
+  assert.ok(!S.has('user:赤猫かるま') && !S.has('sess:' + tok2));                                                    // 空のアカウントのログインも切れる
+  assert.deepEqual(JSON.parse(S.get('user:だんな:col')), { likes: ['g1', 'g2'], saves: ['g3'] });                    // ♥と保存は足し合わせ
+  assert.equal(JSON.parse(S.get('gal:gaaaaaaaaaaaa')).artistKey, 'だんな');
+  assert.equal(S.get('user:だんな').get('renamedFrom'), '赤猫かるま');
+  assert.equal((await post({ action: 'login', name: 'だんな', pass: 'password-123' }, { 'x-real-ip': '10.0.0.7' })).status, 200);      // 今までのパスワードで入れる
+  assert.notEqual((await post({ action: 'login', name: 'だんな', pass: 'another-pass-9' }, { 'x-real-ip': '10.0.0.8' })).status, 200); // 新規登録のときのパスワードでは入れない
+});
+
+test('adminrename：使われている名前が空でなければ、overEmpty を付けても断る', async () => {
+  for (const make of [
+    () => S.set('artist:だんな', '{"home":"https://x.example/"}'),
+    () => S.set('seller:だんな', 'enc:y'),
+    () => S.get('user:だんな').set('totp', 'SECRET'),
+    () => { S.get('gal:ids').push('gcccccccccccc'); S.set('gal:gcccccccccccc', JSON.stringify({ id: 'gcccccccccccc', artist: 'だんな', artistKey: 'だんな', status: 'pending' })); },
+  ]) {
+    await seed();
+    await post({ action: 'register', name: 'だんな', pass: 'another-pass-9' }, { 'x-real-ip': '10.0.0.6' });
+    make();
+    const r = await post({ action: 'adminrename', name: '赤猫かるま', to: 'だんな', overEmpty: true });
+    assert.equal(r.status, 409); assert.equal(r.body.canOverEmpty, false);
+    assert.ok(S.has('user:赤猫かるま') && S.get('user:だんな').get('renamedFrom') === undefined);
+    assert.equal(JSON.parse(S.get('gal:gaaaaaaaaaaaa')).artistKey, '赤猫かるま');
+  }
+});
+
 test('adminrename：2段階認証の設定も一緒に移る', async () => {
   await seed();
   S.get('user:赤猫かるま').set('totp', 'SECRET').set('bk', '["h1"]').set('bkSalt', 's').set('totpStep', '9');

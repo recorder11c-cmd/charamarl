@@ -12,7 +12,7 @@
 // POST /api/auth {action:'sync', likes:[], saves:[]}   → { ok }（コレクション保存・要ログイン）
 // POST /api/auth {action:'delete', pass}               → { ok }（退会・要ログイン）
 // POST /api/auth {action:'adminpass', name, key}       → { ok, temp }（パスワード再発行・管理）
-// POST /api/auth {action:'adminrename', name, to, dry} → { ok, plan }（ログインの名前を変える・管理キーだけ。dry:true は数えるだけ）
+// POST /api/auth {action:'adminrename', name, to, dry, overEmpty} → { ok, plan }（ログインの名前を変える・管理キーだけ。dry:true は数えるだけ）
 // GET  /api/auth                                       → { user:{name}, likes, saves } or { user:null }
 //
 // セッション: httpOnlyクッキー cm_sess（60日）。パスワードはscryptハッシュ。
@@ -339,6 +339,11 @@ module.exports = async (req, res) => {
     // 変えないもの：作品の表示名（artist）。パスワード。過去の記録（linklog・audit）の中の古い名前。
     // 🔴 いまのログインは全部切れる。本人は、新しい名前と今までのパスワードで入り直す。
     // 🔴 運営アカウントの名前は変えられない（運営の判定が名前で決まっているため）。
+    // 新しい名前が使われているとき（2026-12-26：本人が、付け替えの前に新しい名前で新規登録してしまった）：
+    //   409 と一緒に、そのアカウントの様子（target：作られた時刻・♥と保存の数・作品の数など）を返す。秘密の値は返さない。
+    //   作品・活動場所・販売者の情報・2段階認証のどれも無い「空のアカウント」なら canOverEmpty:true。
+    //   overEmpty:true を付けると、空のアカウントに限って、それを消してから付け替える（♥と保存は足し合わせて残す）。
+    //   空でなければ、overEmpty を付けても断る。
     if (b.action === 'adminrename') {
       const { adminVia, ADMIN_USERS } = require('./_lib/admin.js');
       const via = await adminVia(req);
@@ -350,18 +355,30 @@ module.exports = async (req, res) => {
       const obj = await loadUser(from);
       if (!obj.name) return res.status(404).json({ error: 'そのアカウントはありません' });
       const sameKey = from === to;                    // 大文字・小文字だけの変更
-      if (!sameKey) {
-        for (const k of [`user:${to}`, `user:${to}:col`, `artist:${to}`, `seller:${to}`]) {
-          if (Number(await redis('EXISTS', k))) return res.status(409).json({ error: 'その名前は使われています', key: k.split(':')[0] });
-        }
-      }
       const ids = (await redis('LRANGE', 'gal:ids', '0', '-1')) || [];
       const rows = ids.length ? await redis('MGET', ...ids.map(id => `gal:${id}`)) : [];
-      const works = [];
-      ids.forEach((id, i) => { try { const w = JSON.parse(rows[i]); if (w && w.artistKey === from) works.push([id, w]); } catch (e) {} });
+      const works = []; let toWorks = 0;
+      ids.forEach((id, i) => { try { const w = JSON.parse(rows[i]); if (w && w.artistKey === from) works.push([id, w]); else if (w && w.artistKey === to) toWorks++; } catch (e) {} });
+      let over = null, toCol = null;                  // over＝消してから付け替える「空のアカウント」の様子
+      if (!sameKey) {
+        const tu = await loadUser(to);
+        const [tc, ta, ts] = await redis('MGET', `user:${to}:col`, `artist:${to}`, `seller:${to}`);
+        if (tu.name) {
+          let c = {}; try { c = JSON.parse(tc) || {}; } catch (e) {}
+          const target = { name: tu.name, created: Number(tu.created) || 0, lastLogin: Number(tu.lastLogin) || 0,
+            likes: (c.likes || []).length, saves: (c.saves || []).length, works: toWorks, artist: ta != null, seller: ts != null, twoFactor: !!tu.totp };
+          const canOverEmpty = !toWorks && ta == null && ts == null && !tu.totp;
+          if (!(b.overEmpty && canOverEmpty)) return res.status(409).json({ error: 'その名前は使われています', key: 'user', target, canOverEmpty });
+          over = target; toCol = c;
+        } else {
+          for (const [k, v] of [['col', tc], ['artist', ta], ['seller', ts]]) if (v != null) return res.status(409).json({ error: 'その名前は使われています', key: k === 'col' ? 'user' : k });
+          if (toWorks) return res.status(409).json({ error: 'その名前は使われています', key: 'works' });
+        }
+      }
       const [col, art, sel, oa, oh] = await redis('MGET', `user:${from}:col`, `artist:${from}`, `seller:${from}`, `out:artist:${from}`, `out:home:${from}`);
       const plan = { from, to, name: toName, works: works.length, col: col != null, artist: art != null, seller: sel != null,
         outArtist: Number(oa) || 0, outHome: Number(oh) || 0, twoFactor: !!obj.totp };
+      if (over) plan.replaces = over;
       if (b.dry) return res.status(200).json({ ok: true, dry: true, plan });
       if (sameKey) {
         await redis('HSET', `user:${from}`, 'name', toName);
@@ -370,8 +387,18 @@ module.exports = async (req, res) => {
       }
       // 先に新しい側をすべて書き、書けたことを確かめてから、古い側を消す（途中で止まっても、古い名前でログインできる）
       const flat = []; for (const [k, v] of Object.entries(obj)) if (k !== 'name' && k !== 'totpPending') flat.push(k, v);
+      let newCol = col;
+      if (over) {                                     // 空のアカウントを先に消す。♥と保存は足し合わせる（200個まで）
+        let c = {}; try { c = JSON.parse(col) || {}; } catch (e) {}
+        const join = (x, y) => [...new Set([...(Array.isArray(x) ? x : []), ...(Array.isArray(y) ? y : [])])].slice(0, 200);
+        const likes = join(c.likes, toCol.likes), saves = join(c.saves, toCol.saves);
+        if (col != null || likes.length || saves.length) newCol = JSON.stringify({ likes, saves });
+        await killSessions(to, null);
+        await redis('DEL', `user:${to}`, `user:${to}:col`, `usess:${to}`);
+        await clearLimit(`login:name:${to}`); await mfaClear(to);
+      }
       await redis('HSET', `user:${to}`, 'name', toName, ...flat, 'renamedFrom', from, 'renamedAt', String(Date.now()));
-      if (col != null) await redis('SET', `user:${to}:col`, col);
+      if (newCol != null) await redis('SET', `user:${to}:col`, newCol);
       if (art != null) await redis('SET', `artist:${to}`, art);
       if (sel != null) { await redis('SET', `seller:${to}`, sel); await redis('SADD', 'seller:index', to); }
       if (oa != null) await redis('SET', `out:artist:${to}`, oa);
@@ -385,7 +412,7 @@ module.exports = async (req, res) => {
       await redis('DEL', `user:${from}`, `user:${from}:col`, `usess:${from}`, `artist:${from}`, `seller:${from}`, `out:artist:${from}`, `out:home:${from}`);
       if (sel != null) await redis('SREM', 'seller:index', from);
       await clearLimit(`login:name:${from}`); await mfaClear(from);
-      await audit(req, via, 'rename: ' + from + ' -> ' + to);
+      await audit(req, via, 'rename: ' + from + ' -> ' + to + (over ? ' (over empty)' : ''));
       return res.status(200).json({ ok: true, plan });
     }
 
