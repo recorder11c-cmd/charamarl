@@ -169,6 +169,15 @@
     });
 
     if(!mine.length){
+      // 表示名とログイン名がちがう作家は、ログイン名で開くと 0件になる。ログイン名から表示名を引いて、そのページへ開き直す（1回だけ）
+      if(!q.get('via')){
+        fetch('/api/gallery?who='+encodeURIComponent(want)).then(function(r){return r.ok?r.json():{};}).catch(function(){return {};}).then(function(d){
+          var n=(d&&d.names&&d.names[0])||'';
+          if(n && norm(n)!==norm(want)){ q.set('a',n); q.set('via','1'); location.replace('./artist.html?'+q.toString()); return; }
+          fail('「'+want+'」さんの作品が見つかりませんでした。');
+        });
+        return;
+      }
       fail('「'+want+'」さんの作品が見つかりませんでした。');
       return;
     }

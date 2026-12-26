@@ -412,6 +412,7 @@ module.exports = async (req, res) => {
       await redis('DEL', `user:${from}`, `user:${from}:col`, `usess:${from}`, `artist:${from}`, `seller:${from}`, `out:artist:${from}`, `out:home:${from}`);
       if (sel != null) await redis('SREM', 'seller:index', from);
       await clearLimit(`login:name:${from}`); await mfaClear(from);
+      try { await redis('SET', `renamed:${from}`, to); await redis('DEL', `renamed:${to}`); } catch (e) {}   // 前の名前のリンクを作家ページへつなぐ（api/gallery ?who=）
       await audit(req, via, 'rename: ' + from + ' -> ' + to + (over ? ' (over empty)' : ''));
       return res.status(200).json({ ok: true, plan });
     }

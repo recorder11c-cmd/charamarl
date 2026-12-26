@@ -44,6 +44,14 @@ global.fetch = async (url, opt) => {
 const auth = require('../auth.js');
 const out = require('../out.js');
 const artist = require('../artist.js');
+// 画像の置き場（@vercel/blob）は手元に入っていないことがある。テストでは使わないので、偽物を渡す
+const Module = require('module');
+const realLoad = Module._load;
+Module._load = function (request, ...rest) {
+  if (request === '@vercel/blob') return { put: async () => { throw new Error('テストから外へ送ってはいけない'); }, del: async () => {} };
+  return realLoad.call(this, request, ...rest);
+};
+const gallery = require('../gallery.js');
 
 async function call(handler, req) {
   const r = { status: null, body: null, location: null, headers: {} };
@@ -194,6 +202,23 @@ test('out ?a=：表示名で来ても、持ち主の活動場所へ行く（数�
     assert.equal(r5.location, 'https://charamarl.com/');
   }
   assert.equal(S.get('out:home:赤猫かるま'), '5');
+});
+
+test('gallery ?who=：ログイン名から、公開中の作品の表示名を引く（前のログイン名でも）', async () => {
+  await seed();
+  const who = async n => (await call(gallery, { method: 'GET', query: { who: n }, url: '/api/gallery' })).body.names;
+  assert.deepEqual(await who('赤猫かるま'), ['だんな🦆📷']);
+  assert.deepEqual(await who('だんな🦆📷'), []);                       // 表示名は、ログイン名ではない
+  assert.deepEqual(await who('いない人'), []);
+  S.get('gal:ids').push('gdddddddddddd', 'geeeeeeeeeeee');               // 登録待ち・予約公開の作品の表示名は返さない
+  S.set('gal:gdddddddddddd', JSON.stringify({ id: 'gdddddddddddd', artist: 'まだ出ていない名前', artistKey: 'other2', status: 'pending' }));
+  S.set('gal:geeeeeeeeeeee', JSON.stringify({ id: 'geeeeeeeeeeee', artist: '予約の名前', artistKey: 'other3', status: 'approved', publishAt: Date.now() + 86400000 }));
+  assert.deepEqual(await who('other2'), []);
+  assert.deepEqual(await who('other3'), []);
+  await post({ action: 'adminrename', name: '赤猫かるま', to: 'だんな' });
+  assert.deepEqual(await who('だんな'), ['だんな🦆📷']);
+  assert.deepEqual(await who('赤猫かるま'), ['だんな🦆📷']);           // 前の名前のリンクも、同じ作家ページへ
+  assert.equal(S.get('renamed:赤猫かるま'), 'だんな');
 });
 
 test('artist adminset：URL が2つつながったものは受け付けない', async () => {

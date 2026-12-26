@@ -99,6 +99,23 @@ module.exports = async (req, res) => {
         const list = (await loadAll()).filter(a => q.status === 'all' || a.status === 'pending');
         return res.status(200).json({ list });
       }
+      // ログイン名（アカウントの名前）から、その人の公開中の作品の表示名を引く: GET ?who=名前 → { names:[…] }
+      // 表示名とログイン名がちがう作家（例：ログイン名「だんな」／表示名「だんな🦆📷」）は、ログイン名で作家ページを開くと 0件になる（2026-12-26）。
+      // 作家ページ（artist.html）が 0件のときにだけ呼ぶ。返すのは、公開中の作品にすでに出ている表示名だけ。
+      // 前のログイン名でも引ける（adminrename が renamed:{前の名前} に新しい名前を残す。それより前に変えたぶんは RENAMED）。
+      if (q.who) {
+        const all = (await loadAll()).filter(a => a.status === 'approved' && !isScheduled(a));
+        const namesOf = k => { const c = {}; for (const a of all) if (a.artistKey === k && a.artist) { const n = String(a.artist).trim(); c[n] = (c[n] || 0) + 1; } return Object.keys(c).sort((x, y) => c[y] - c[x]); };
+        const k = String(q.who).trim().toLowerCase().slice(0, 60);
+        let names = k ? namesOf(k) : [];
+        if (k && !names.length) {
+          const RENAMED = { '赤猫かるま': 'だんな' };
+          let to = null; try { to = await redis('GET', `renamed:${k}`); } catch (e) {}
+          to = to || RENAMED[k];
+          if (to) names = namesOf(String(to));
+        }
+        return res.status(200).json({ names });
+      }
       // 公開一覧（承認済みのみ・内部キーは出さない）
       // publishAt が未来の作品は、時刻が来るまでここに出さない（予約公開）。
       // 読むたびに判定するのでcronは要らない。取りこぼしも、ずれもない。

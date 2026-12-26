@@ -355,8 +355,16 @@
       // 公開されているアーティストページへの導線（作品が1点でもあれば表示）
       (function(){
         var a=$('myArtist'); if(!a)return;
-        a.href='./artist.html?a='+encodeURIComponent(d.user.name);
-        a.hidden=false;
+        // 行き先は、自分の作品の表示名（ログイン名とちがう作家がいる。例：ログイン名「だんな」／表示名「だんな🦆📷」）。
+        // ログイン名で飛ぶと「作品が見つかりませんでした」になっていた（2026-12-26）。作品が無いアカウントには出さない。
+        var nm=function(s){return String(s||'').trim().toLowerCase().replace(/[\s'’.\-_+]/g,'');};
+        fetch('/api/artist?mine=1').then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}).then(function(m){
+          if(m && m.works===0) return;
+          var bs=(m&&m.brands)||[], to=d.user.name;
+          if(bs.length && !bs.some(function(b){return nm(b)===nm(d.user.name);})) to=bs[0];
+          a.href='./artist.html?a='+encodeURIComponent(to);
+          a.hidden=false;
+        });
       })();
       $('pfp').textContent=d.user.name.slice(0,1).toUpperCase();
       // サーバーのコレクションとローカルをマージ → 双方に反映
