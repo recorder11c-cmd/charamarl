@@ -146,6 +146,12 @@ test('out ?a=：表示名で来ても、持ち主の活動場所へ行く（数�
   assert.equal(r3.location, 'https://charamarl.com/');
   const r4 = await call(out, { method: 'GET', query: { a: 'ほかの人' }, headers: ua, url: '/api/out' });       // 持ち主に活動場所が無ければトップへ
   assert.equal(r4.location, 'https://charamarl.com/');
+  S.set('artist:赤猫かるま', JSON.stringify({ home: 'https://old.examplehttps://dannaphoto.example/' }));          // つながった URL には送らない（数えない）
+  for (const n of ['だんな🦆📷', '赤猫かるま']) {
+    const r5 = await call(out, { method: 'GET', query: { a: n }, headers: ua, url: '/api/out' });
+    assert.equal(r5.location, 'https://charamarl.com/');
+  }
+  assert.equal(S.get('out:home:赤猫かるま'), '5');
 });
 
 test('artist adminset：URL が2つつながったものは受け付けない', async () => {
