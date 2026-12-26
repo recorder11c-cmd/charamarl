@@ -22,7 +22,7 @@ const OWNER_SECRET = process.env.OWNER_SECRET || process.env.APPLY_KEY;
 const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
 // 既定の行き先。?nfc=1 を付けてあるのは、GA4で「NFC経由の来訪」を分けて読むため。
-// ⚠️ だんな（赤猫かるま）だけ COLOR TAP が無いのでキャラクターページに送っている。
+// ⚠️ だんな（だんな🦆📷）だけ COLOR TAP が無いのでキャラクターページに送っている。
 //    TAPができたら nfc:dest:danna を上書きするか、ここを直す。
 const DEST = {
   sue:       '/tap/sue.html?nfc=1',

@@ -32,6 +32,9 @@ function cleanUrl(v) {
   let u = trim(v, 300);
   if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
   try { if (u) new URL(u); } catch (e) { return null; }
+  // 前のURLの後ろに新しいURLを続けて貼ったもの（https://a.example https://b.example がつながった形）は、開けないリンクになる（2026-12-26）
+  //   アドレスの部分（? や # より前）に、2つ目の http(s):// が「/」を挟まずに続いていたら、受け付けない
+  if (/[^\/]https?:\/\//i.test(u.split(/[?#]/)[0].slice(8))) return null;
   return u;
 }
 

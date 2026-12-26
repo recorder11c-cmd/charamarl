@@ -114,11 +114,22 @@ module.exports = async (req, res) => {
     if (a) {
       // 作家キーは表示名そのまま(小文字)。' © + を含む名前(ink'z monster / dreamer© / yuo.+)が 400 になっていたので、長さと制御文字だけ見る(2026-10-17)
       if (a.length > 60 || /[\x00-\x1f<>"]/.test(a)) return res.status(400).json({ error: 'bad key' });
-      const rawA = await redis('GET', `artist:${a}`);
-      let home = '';
-      try { home = String((JSON.parse(rawA) || {}).home || ''); } catch (e) {}
+      const homeOf = async k => { try { return String((JSON.parse(await redis('GET', `artist:${k}`)) || {}).home || ''); } catch (e) { return ''; } };
+      let key = a, home = await homeOf(a);
+      // 画面は表示名（小文字）で呼ぶ。表示名とログイン名がちがう作家（例：表示名「ペロ猫ファクトリー」／ログイン名「オートミール」）は
+      // artist:{表示名} が無く、活動場所へ行けずにトップへ戻っていた（2026-12-26）。その表示名の作品の持ち主（artistKey）の登録を引く。
+      // gallery.js が画面に返す別名（artists[表示名]）と同じ引き方。数えるのは持ち主のキーの側。
+      if (!/^https?:\/\//.test(home)) {
+        try {
+          const ids = (await redis('LRANGE', 'gal:ids', '0', '-1')) || [];
+          const rows = ids.length ? await redis('MGET', ...ids.map(id => `gal:${id}`)) : [];
+          const owners = [];
+          for (const x of rows) { try { const w = JSON.parse(x); if (w && w.artistKey && w.status === 'approved' && String(w.artist || '').trim().toLowerCase() === a && !owners.includes(w.artistKey)) owners.push(w.artistKey); } catch (e) {} }
+          for (const k of owners) { const h = await homeOf(k); if (/^https?:\/\//.test(h)) { key = k; home = h; break; } }
+        } catch (e) {}
+      }
       if (!/^https?:\/\//.test(home)) return res.redirect(302, 'https://charamarl.com/');
-      if (!bot) { try { await redis('INCR', `out:home:${a}`); await redis('INCR', `out:artist:${a}`); await redis('INCR', 'out:total'); } catch (e) {} }
+      if (!bot) { try { await redis('INCR', `out:home:${key}`); await redis('INCR', `out:artist:${key}`); await redis('INCR', 'out:total'); } catch (e) {} }
       await tally(bot, marked);
       // Instagram / X はutmを読まないうえ、アプリのディープリンクが余計なクエリで崩れることがあるので付けない(2026-10-17)
       try { const u = new URL(home); if (!/(^|\.)(instagram\.com|x\.com|twitter\.com|threads\.net)$/.test(u.hostname) && !u.searchParams.has('utm_source')) { u.searchParams.set('utm_source', 'charamarl'); u.searchParams.set('utm_medium', 'referral'); } home = u.toString(); } catch (e) {}

@@ -12,6 +12,7 @@
 // POST /api/auth {action:'sync', likes:[], saves:[]}   → { ok }（コレクション保存・要ログイン）
 // POST /api/auth {action:'delete', pass}               → { ok }（退会・要ログイン）
 // POST /api/auth {action:'adminpass', name, key}       → { ok, temp }（パスワード再発行・管理）
+// POST /api/auth {action:'adminrename', name, to, dry} → { ok, plan }（ログインの名前を変える・管理キーだけ。dry:true は数えるだけ）
 // GET  /api/auth                                       → { user:{name}, likes, saves } or { user:null }
 //
 // セッション: httpOnlyクッキー cm_sess（60日）。パスワードはscryptハッシュ。
@@ -328,6 +329,64 @@ module.exports = async (req, res) => {
       await mfaClear(key);
       await audit(req, via, '2fa off: ' + key);
       return res.status(200).json({ ok: true, name: key, was: !!had });
+    }
+
+    // 管理用: ログインの名前（ニックネーム）を変える。本人の依頼を受けて、運営が管理キーで実行する。
+    //   POST {action:'adminrename', name:'いまの名前', to:'新しい名前', dry:true|false}
+    //   dry:true は、何が動くかを数えて返すだけ（何も変えない）。まず dry で確かめてから、dry なしで実行する。
+    // 移すもの：user:{key}（パスワード・2段階認証もそのまま）／user:{key}:col（♥・保存）／artist:{key}（活動場所のリンク）／
+    //   seller:{key}（販売者の情報）／作品の artistKey／送客の数 out:artist:{key}・out:home:{key}
+    // 変えないもの：作品の表示名（artist）。パスワード。過去の記録（linklog・audit）の中の古い名前。
+    // 🔴 いまのログインは全部切れる。本人は、新しい名前と今までのパスワードで入り直す。
+    // 🔴 運営アカウントの名前は変えられない（運営の判定が名前で決まっているため）。
+    if (b.action === 'adminrename') {
+      const { adminVia, ADMIN_USERS } = require('./_lib/admin.js');
+      const via = await adminVia(req);
+      if (via !== 'key') return res.status(403).json({ error: 'forbidden' });
+      const from = nameKey(String(b.name || '')), toName = String(b.to || '').trim(), to = nameKey(toName);
+      if (!from || !to) return res.status(400).json({ error: 'name と to が必要です' });
+      if (!validName(toName)) return res.status(400).json({ error: 'ニックネームは2〜20文字（空白・記号の一部は不可）' });
+      if (ADMIN_USERS.includes(from) || ADMIN_USERS.includes(to)) return res.status(403).json({ error: '運営アカウントの名前は変えられません' });
+      const obj = await loadUser(from);
+      if (!obj.name) return res.status(404).json({ error: 'そのアカウントはありません' });
+      const sameKey = from === to;                    // 大文字・小文字だけの変更
+      if (!sameKey) {
+        for (const k of [`user:${to}`, `user:${to}:col`, `artist:${to}`, `seller:${to}`]) {
+          if (Number(await redis('EXISTS', k))) return res.status(409).json({ error: 'その名前は使われています', key: k.split(':')[0] });
+        }
+      }
+      const ids = (await redis('LRANGE', 'gal:ids', '0', '-1')) || [];
+      const rows = ids.length ? await redis('MGET', ...ids.map(id => `gal:${id}`)) : [];
+      const works = [];
+      ids.forEach((id, i) => { try { const w = JSON.parse(rows[i]); if (w && w.artistKey === from) works.push([id, w]); } catch (e) {} });
+      const [col, art, sel, oa, oh] = await redis('MGET', `user:${from}:col`, `artist:${from}`, `seller:${from}`, `out:artist:${from}`, `out:home:${from}`);
+      const plan = { from, to, name: toName, works: works.length, col: col != null, artist: art != null, seller: sel != null,
+        outArtist: Number(oa) || 0, outHome: Number(oh) || 0, twoFactor: !!obj.totp };
+      if (b.dry) return res.status(200).json({ ok: true, dry: true, plan });
+      if (sameKey) {
+        await redis('HSET', `user:${from}`, 'name', toName);
+        await audit(req, via, 'rename(case): ' + from);
+        return res.status(200).json({ ok: true, plan });
+      }
+      // 先に新しい側をすべて書き、書けたことを確かめてから、古い側を消す（途中で止まっても、古い名前でログインできる）
+      const flat = []; for (const [k, v] of Object.entries(obj)) if (k !== 'name' && k !== 'totpPending') flat.push(k, v);
+      await redis('HSET', `user:${to}`, 'name', toName, ...flat, 'renamedFrom', from, 'renamedAt', String(Date.now()));
+      if (col != null) await redis('SET', `user:${to}:col`, col);
+      if (art != null) await redis('SET', `artist:${to}`, art);
+      if (sel != null) { await redis('SET', `seller:${to}`, sel); await redis('SADD', 'seller:index', to); }
+      if (oa != null) await redis('SET', `out:artist:${to}`, oa);
+      if (oh != null) await redis('SET', `out:home:${to}`, oh);
+      const check = await loadUser(to);
+      if (check.name !== toName || check.hash !== obj.hash || check.salt !== obj.salt) {
+        return res.status(500).json({ error: '新しい名前の側を書けませんでした。古い名前はそのままです' });
+      }
+      for (const [id, w] of works) { w.artistKey = to; await redis('SET', `gal:${id}`, JSON.stringify(w)); }
+      await killSessions(from, null);
+      await redis('DEL', `user:${from}`, `user:${from}:col`, `usess:${from}`, `artist:${from}`, `seller:${from}`, `out:artist:${from}`, `out:home:${from}`);
+      if (sel != null) await redis('SREM', 'seller:index', from);
+      await clearLimit(`login:name:${from}`); await mfaClear(from);
+      await audit(req, via, 'rename: ' + from + ' -> ' + to);
+      return res.status(200).json({ ok: true, plan });
     }
 
     // 以下は要ログイン

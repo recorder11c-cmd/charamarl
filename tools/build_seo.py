@@ -264,7 +264,7 @@ AR_DIR = 'artist'
 SLUG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'artist_slugs.json')
 # 商品ページの ARTIST_ID → ギャラリーの掲載名
 ARTIST_OF = {'dinorenny': 'DinoRenny', 'maru': 'MARU_GMC', 'chui': 'ちゅい', 'sayoooooh': 'SAYoooooh',
-             'inkzmonster': "Ink'z Monster", 'calma': '赤猫かるま', 'crazy': 'CRAZY', 'morry': 'morry',
+             'inkzmonster': "Ink'z Monster", 'calma': 'だんな🦆📷', 'crazy': 'CRAZY', 'morry': 'morry',
              'chinchillo': 'チンチロ', 'kagechiyo': 'カゲチヨ',
              'hanna': 'ハンナ', 'cryptosuperheroes': 'CryptoSuperHeroes', 'utsuutsu': '恋するウツウツ',
              'akira': 'AKIRA', 'karuki': 'かるき', 'selfiebears': 'Selfie Bears', 'tosakamami': 'トサカマミ',

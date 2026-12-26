@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>だんな COLOR TAP｜タップで色が変わる｜CHARAMARL</title>
 <!-- META ここから（tools/make_tap_meta.py） -->
-<meta name="description" content="だんな（赤猫かるま）のCOLOR TAPページ。タップするたびに色が変わります。グッズのNFCタグからも開けます。">
+<meta name="description" content="だんな（だんな🦆📷）のCOLOR TAPページ。タップするたびに色が変わります。グッズのNFCタグからも開けます。">
 <link rel="canonical" href="https://charamarl.com/tap/danna.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CHARAMARL">
 <meta property="og:url" content="https://charamarl.com/tap/danna.html">
 <meta property="og:title" content="だんな COLOR TAP｜タップで色が変わる｜CHARAMARL">
-<meta property="og:description" content="だんな（赤猫かるま）のCOLOR TAPページ。タップするたびに色が変わります。グッズのNFCタグからも開けます。">
+<meta property="og:description" content="だんな（だんな🦆📷）のCOLOR TAPページ。タップするたびに色が変わります。グッズのNFCタグからも開けます。">
 <meta property="og:image" content="https://charamarl.com/img/og/tap/danna.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -229,7 +229,7 @@ const CONFIG = {
 
   // 6色パレット。体は白なので色は変わらず、シャツ・くちばし・足・ほほが変わる＝着替えに見える。
   // ※ mode:"char" では背景は CONFIG.bg に固定。パレット側の bg は使われないので持たせていない。
-  // 2026-09-15 赤猫かるまさんのご希望で青系を増やした（ORIGINAL／NAVY／TEAL）。SEPIAとVIOLETを外した。
+  // 2026-09-15 作家さんのご希望で青系を増やした（ORIGINAL／NAVY／TEAL）。SEPIAとVIOLETを外した。
   palettes: [
     { key:"orig",   name:"ORIGINAL", hue:0,   sat:1.0,  bri:1.0  },
     { key:"navy",   name:"NAVY",     hue:20,  sat:1.25, bri:1.0  },
@@ -360,7 +360,7 @@ document.querySelectorAll(".share-opt").forEach(btn=>btn.addEventListener("click
 /* ===== 遊び終わったあとの行き先（結果画面） =====
    6色ぜんぶをタップした時点で下からパネルを出す。遊びは止めない（そのままタップし続けられる）。
    目的は「遊んで終わり」をなくし、作家さんの作品・SNS・ショップへ送ること。 */
-const CM_NEXT = {"artist": "赤猫かるま", "out": "g689e0d8a3b5b", "goods": "danna.html"};
+const CM_NEXT = {"artist": "だんな🦆📷", "out": "g689e0d8a3b5b", "goods": "danna.html"};
 (function(){
   const panel=document.getElementById("nextPanel"), btns=document.getElementById("nxBtns");
   if(!panel||!btns||!CM_NEXT||!CM_NEXT.artist) return;
