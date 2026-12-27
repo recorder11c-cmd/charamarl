@@ -230,16 +230,7 @@
   .pin-img{width:100%;border-radius:var(--radius);overflow:hidden;position:relative;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;}
   .pin-img img{width:100%;height:auto;display:block;}
   .pin-img.prod img{width:88%;padding:6px 0;}
-  .pin-actions{position:absolute;inset:0;border-radius:var(--radius);opacity:0;transition:opacity .2s;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.3) 0%,transparent 32%,transparent 64%,rgba(0,0,0,.3) 100%);}
-  .pin:hover .pin-actions{opacity:1;pointer-events:auto;}
-  .act{position:absolute;display:inline-flex;align-items:center;gap:5px;border:none;cursor:pointer;font-weight:800;font-size:12px;padding:7px 13px;border-radius:20px;box-shadow:0 4px 12px rgba(0,0,0,.25);transition:transform .15s;}
-  .act:hover{transform:scale(1.05);}
-  .act-visit{top:10px;left:10px;background:#fff;color:#111;}
-  .act-buy{top:10px;right:10px;background:var(--orange);color:#fff;}
-  .act-tap{bottom:10px;left:10px;background:#fff;color:#111;}
   .sale-badge{position:absolute;top:10px;left:10px;z-index:3;background:var(--orange);color:#fff;font-size:10px;font-weight:900;letter-spacing:.04em;padding:4px 9px;border-radius:9px;pointer-events:none;}
-  .pin:hover .sale-badge{opacity:0;}
-  .act-share{bottom:10px;right:10px;background:#fff;color:#111;width:36px;height:36px;padding:0;justify-content:center;border-radius:50%;font-size:14px;}
   .pin-body{padding:8px 4px 2px;}
   .pin-cat{display:none;} /* 絵を主役に: カテゴリ行は非表示(検索・絞り込みはDOMを読むので残す) */
   .pin-title{font-size:12.5px;font-weight:800;margin:0 0 1px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -249,7 +240,6 @@
   .pin-price::before{content:"🛒 ";font-size:11px;}
   .pin-exh{display:inline-block;font-size:9px;font-weight:800;letter-spacing:.02em;color:var(--muted);background:#f0f0f4;border-radius:8px;padding:2px 7px;margin-left:6px;vertical-align:1px;text-transform:none;}
   .ob-chip{position:absolute;top:8px;left:8px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:12px;background:rgba(255,255,255,.92);border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.15);pointer-events:none;transition:opacity .2s;}
-  .pin:hover .ob-chip{opacity:0;}
   .pin-meta{font-size:11px;color:var(--muted);margin-top:5px;}
   /* グリッドでは作品名は伏せて絵を主役に。作家名だけ常時出す（2026-10-03 指示書 §4: 画像→作品詳細、作家名→作家ページ）。
      販売中のものだけ価格バッジを残す（買えると分からないものは買われない）。 */
@@ -263,6 +253,26 @@
   .pin-new{position:absolute;top:8px;left:8px;z-index:3;background:#ffd60a;color:#1a1a26;font-size:10px;
     font-weight:900;letter-spacing:.06em;border-radius:11px;padding:3px 9px;
     border:1.5px solid rgba(0,0,0,.1);box-shadow:0 2px 8px rgba(0,0,0,.22);}
+  /* 一覧の♡（2026-12-27 指示書 P0-1）。作家名の行は高さを固定し、♡の分の幅を最初から空けておく。
+     ♡は .pin-sub の外（.pin-body の右上）に置く。.pin-sub の文字は作家の見分けに使っているので、中に入れない。
+     作家名の文字だけが作家ページへ行く。行の空いたところは、絵と同じく詳細を開く。 */
+  .pin-body{position:relative;}
+  .pin-sub{display:inline-block;vertical-align:top;max-width:100%;height:36px;line-height:36px;min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .pin.has-like .pin-sub{max-width:calc(100% - 44px);}
+  .pin-sub .av{display:inline-block;vertical-align:middle;margin:-2px 5px 0 0;}
+  .pin-state{display:block;width:max-content;margin:0 0 4px;}
+  .pin-price{display:block;width:max-content;max-width:100%;margin-top:0;}
+  .pin-new,.sale-badge,.ob-chip{pointer-events:none;} /* バッジは表示だけ（タップを受けない） */
+  .card-like{position:absolute;right:0;top:2px;width:44px;height:44px;display:grid;place-items:center;padding:0;background:none;border:0;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+  .card-like svg{width:24px;height:24px;fill:none;stroke:#9a958c;stroke-width:2;stroke-linejoin:round;pointer-events:none;}
+  .card-like[aria-pressed="true"] svg{fill:#ff4d7d;stroke:#ff4d7d;}
+  .card-like:focus-visible{outline:2px solid #111;outline-offset:-5px;}
+  @keyframes likePop{0%{transform:scale(1);}45%{transform:scale(1.3);}100%{transform:scale(1);}}
+  .card-like.pop svg{animation:likePop .15s ease-out;}
+  @media(prefers-reduced-motion:reduce){ .card-like.pop svg{animation:none;} }
+  /* 保存できなかったときの知らせ */
+  .cm-toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,10px);z-index:900;background:rgba(20,20,26,.94);color:#fff;font-size:13px;font-weight:700;padding:10px 16px;border-radius:22px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;white-space:nowrap;}
+  .cm-toast.show{opacity:1;transform:translate(-50%,0);}
   /* 今買えるキャラクター バナー: 販売中の全商品を並べる */
   .shopbar{display:block;border-radius:22px;padding:13px 16px 13px;color:#fff;text-decoration:none;
     background:linear-gradient(105deg,#ff8a00 0%,#ff4d8d 52%,#8e4ed9 100%);
@@ -402,6 +412,13 @@
   .art-goods a.me .ag-n{color:var(--orange);}
   .art-visit:hover{background:var(--orange);color:#fff;}
   .art-desc-h{font-size:15px;font-weight:900;margin-bottom:8px;}
+  /* 作品の詳細: ♡・保存・シェアは下に固定して、スクロールしなくても押せるようにする（2026-12-27 指示書 P0-3） */
+  #artOverlay .art-react-bottom{position:sticky;bottom:0;z-index:5;margin:auto -28px -28px;padding:10px 28px calc(10px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--line);justify-content:center;}
+  #artOverlay .art-follow{margin-bottom:18px;}
+  @media(max-width:720px){
+    #artOverlay .modal-info{overflow:visible;} /* スマホは .modal 全体が動くので、固定の基準を .modal にする */
+    #artOverlay .modal-img.art img{max-height:min(56vh,calc(90vh - 290px));} /* 開いた直後に、黒いボタンが固定バーの下に隠れない高さ */
+  }
 </style>
 <link rel="stylesheet" href="cart.css">
 <script defer src="/_vercel/insights/script.js"></script>
@@ -501,140 +518,120 @@
   </div>
   <div class="masonry" id="masonry">
 
-    <div class="pin" data-char="sue" data-color="red">
+    <div class="pin" data-char="sue" data-work="sue" data-color="red">
       <div class="pin-img prod"><img src="./img/t/products_t/sue_red.webp" alt="SUE アクリルキーホルダー">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">SUE アクキー</div><div class="pin-sub"><span class="av"></span>DinoRenny</div><div class="pin-price">¥1,500</div></div>
     </div>
 
-    <div class="pin" data-char="putti" data-color="yellow">
+    <div class="pin" data-char="putti" data-work="putti" data-color="yellow">
       <div class="pin-img prod"><img src="./img/t/products_t/putti_yellow.webp" alt="PUTTI アクリルキーホルダー">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">PUTTI アクキー</div><div class="pin-sub"><span class="av"></span>DinoRenny</div><div class="pin-price">¥1,500</div></div>
     </div>
 
     <div class="pin prodlink" data-href="./characters/pins.html" data-pname="ピンズ（丸25mm・12種）" data-ev="click_pins_entry">
       <div class="pin-img prod"><img src="./img/t/pins/pins_all.webp" alt="ピンズ（丸25mm・12種）">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">ピンズ（丸25mm・12種）</div><div class="pin-sub"><span class="av"></span>CHARAMARL</div><div class="pin-price">¥1,800／4個 ¥4,400</div></div>
     </div>
 
     <div class="pin prodlink" data-href="./characters/kagechiyo-hoodie.html" data-tap="./tap/kagechiyo.html" data-pname="メカニャンパーカー">
       <div class="pin-img prod"><img src="./img/t/products_t/kagechiyo_hoodie_front.webp" alt="メカニャンパーカー">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">メカニャンパーカー</div><div class="pin-sub"><span class="av"></span>カゲチヨ</div><div class="pin-price">¥14,800</div></div>
     </div>
 
     <div class="pin prodlink" data-href="./characters/dino-canvas.html" data-pname="旅する恐竜スーさん キャンバスアート">
       <div class="pin-img prod"><img src="./img/t/canvas/dino_kyoto.webp" alt="旅する恐竜スーさん キャンバスアート">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">旅する恐竜スーさん キャンバス</div><div class="pin-sub"><span class="av"></span>DinoRenny</div><div class="pin-price">¥3,300</div></div>
     </div>
 
     <div class="pin prodlink" data-href="./characters/canvas.html" data-pname="キャンバスアート">
       <div class="pin-img prod"><img src="./img/canvas/all_tile.jpg" alt="キャンバスアート">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">キャンバスアート</div><div class="pin-sub" data-canvas-artists><span class="av"></span>15組の作家</div><div class="pin-price">¥3,300</div></div>
     </div>
 
-    <div class="pin prodlink" data-href="./characters/yurucrazy.html" data-tap="./tap/yurucrazy.html" data-pname="ユルクレイジー アクキー">
+    <div class="pin prodlink" data-href="./characters/yurucrazy.html" data-work="gcc4fb65e4f7a" data-tap="./tap/yurucrazy.html" data-pname="ユルクレイジー アクキー">
       <div class="pin-img prod"><img src="./img/t/products_t/yurucrazy.webp" alt="ユルクレイジー アクリルキーホルダー">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">ユルクレイジー アクキー</div><div class="pin-sub"><span class="av"></span>CRAZY</div><div class="pin-price">¥1,500</div></div>
     </div>
 
-    <div class="pin prodlink" data-href="./characters/mony.html" data-tap="./tap/mony.html" data-pname="モニィ アクキー">
+    <div class="pin prodlink" data-href="./characters/mony.html" data-work="gfcb2fe5a8952" data-tap="./tap/mony.html" data-pname="モニィ アクキー">
       <div class="pin-img prod"><img src="./img/t/products_t/mony.webp" alt="モニィ アクリルキーホルダー">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">モニィ アクキー</div><div class="pin-sub"><span class="av"></span>morry</div><div class="pin-price">¥1,500</div></div>
     </div>
 
-    <div class="pin prodlink" data-href="./characters/blockma.html" data-tap="./tap/blockma.html" data-pname="ぶろっくま アクキー">
+    <div class="pin prodlink" data-href="./characters/blockma.html" data-work="g53905fbdc117" data-tap="./tap/blockma.html" data-pname="ぶろっくま アクキー">
       <div class="pin-img prod"><img src="./img/t/products_t/blockma.webp" alt="ぶろっくま アクリルキーホルダー">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">ぶろっくま アクキー</div><div class="pin-sub"><span class="av"></span>チンチロ</div><div class="pin-price">¥1,500</div></div>
     </div>
 
-    <div class="pin" data-char="mossun" data-color="blue">
+    <div class="pin" data-char="mossun" data-work="mossun" data-color="blue">
       <div class="pin-img prod"><img src="./img/t/products_t/mossun_blue.webp" alt="MOSSUN アクリルキーホルダー">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">MOSSUN アクキー</div><div class="pin-sub"><span class="av"></span>DinoRenny</div><div class="pin-price">¥1,500</div></div>
     </div>
 
     <div class="pin art gmc" data-art="gmc" data-site="./characters/gmc.html" data-tap="./tap/gmc.html" data-title="レコマル" data-creator="MARU">
       <div class="pin-img prod"><img src="./img/t/gallery/gmc.webp" alt="レコマル">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">CHARACTER</div><div class="pin-title">レコマル</div><div class="pin-sub"><span class="av"></span>MARU</div></div>
     </div>
 
     <div class="pin art" data-site="./index.html?g=gd76e3cec34ad" data-tap="./tap/arueru.html" data-title="アルとエル" data-creator="あめいメア">
       <div class="pin-img prod" style="background:#1b0f2e"><img src="./tap/art/colors/arueru_orig.png" alt="アルとエル">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">COLOR TAP</div><div class="pin-title">アルとエル</div><div class="pin-sub"><span class="av"></span>あめいメア</div></div>
     </div>
 
     <div class="pin art" data-art="sue" data-site="./characters/sue.html" data-tap="./tap/sue.html">
       <div class="pin-img prod"><img src="./img/t/colors_nobg/sue_red.webp" alt="SUE">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">CHARACTER</div><div class="pin-title">SUE</div><div class="pin-sub"><span class="av"></span>DinoRenny</div></div>
     </div>
 
     <div class="pin art" data-art="putti" data-site="./characters/putti.html" data-tap="./tap/putti.html">
       <div class="pin-img prod"><img src="./img/t/colors_nobg/putti_yellow.webp" alt="PUTTI">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">CHARACTER</div><div class="pin-title">PUTTI</div><div class="pin-sub"><span class="av"></span>DinoRenny</div></div>
     </div>
 
     <div class="pin art" data-art="mossun" data-site="./characters/mossun.html" data-tap="./tap/mossun.html">
       <div class="pin-img prod"><img src="./img/t/colors_nobg/mossun_blue.webp" alt="MOSSUN">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">CHARACTER</div><div class="pin-title">MOSSUN</div><div class="pin-sub"><span class="av"></span>DinoRenny</div></div>
     </div>
 
-    <div class="pin prodlink" data-href="./characters/gmc.html" data-tap="./tap/gmc.html" data-pname="レコマル アクキー">
+    <div class="pin prodlink" data-href="./characters/gmc.html" data-work="gmc" data-tap="./tap/gmc.html" data-pname="レコマル アクキー">
       <div class="pin-img prod"><img src="./img/t/products_t/gmc_red.webp" alt="レコマル アクリルキーホルダー">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">レコマル アクキー</div><div class="pin-sub"><span class="av"></span>MARU</div><div class="pin-price">¥1,500</div></div>
     </div>
 
-    <div class="pin prodlink" data-href="./characters/ufoo.html" data-tap="./tap/ufoo.html" data-pname="う〜ほ〜 アクキー">
+    <div class="pin prodlink" data-href="./characters/ufoo.html" data-work="g01544b48f170" data-tap="./tap/ufoo.html" data-pname="う〜ほ〜 アクキー">
       <div class="pin-img prod"><img src="./img/t/products_t/ufoo_white.webp" alt="う〜ほ〜 アクリルキーホルダー">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">う〜ほ〜 アクキー</div><div class="pin-sub"><span class="av"></span>ちゅい</div><div class="pin-price">¥1,500</div></div>
     </div>
 
-    <div class="pin prodlink" data-href="./characters/inkumo.html" data-tap="./tap/inkumo.html" data-pname="インクモ アクキー">
-      <div class="pin-img prod"><img src="./img/t/products_t/inkumo_mono.webp" alt="インクモ アクリルキーホルダー" loading="lazy">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div></div>
+    <div class="pin prodlink" data-href="./characters/inkumo.html" data-work="gf25715341b4f" data-tap="./tap/inkumo.html" data-pname="インクモ アクキー">
+      <div class="pin-img prod"><img src="./img/t/products_t/inkumo_mono.webp" alt="インクモ アクリルキーホルダー" loading="lazy"></div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">インクモ アクキー</div><div class="pin-sub"><span class="av"></span>Ink'z Monster</div><div class="pin-price">¥1,500</div></div>
     </div>
 
-    <div class="pin prodlink" data-href="./characters/danna.html" data-tap="./tap/danna.html" data-pname="だんな アクキー">
-      <div class="pin-img prod"><img src="./img/t/products_t/danna_blue.webp" alt="だんな アクリルキーホルダー" loading="lazy">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-share" data-act="share">🚀</button></div></div>
+    <div class="pin prodlink" data-href="./characters/danna.html" data-work="g689e0d8a3b5b" data-tap="./tap/danna.html" data-pname="だんな アクキー">
+      <div class="pin-img prod"><img src="./img/t/products_t/danna_blue.webp" alt="だんな アクリルキーホルダー" loading="lazy"></div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">だんな アクキー</div><div class="pin-sub"><span class="av"></span>だんな🦆📷</div><div class="pin-price">¥1,500</div></div>
     </div>
 
-    <div class="pin prodlink" data-href="./characters/dogooooo.html" data-tap="./tap/dogooooo.html" data-pname="dogooooo アクキー">
+    <div class="pin prodlink" data-href="./characters/dogooooo.html" data-work="g9487847a10e8" data-tap="./tap/dogooooo.html" data-pname="dogooooo アクキー">
       <div class="pin-img prod"><img src="./img/t/products_t/dogooooo_pink.webp" alt="dogooooo アクリルキーホルダー">
-        <div class="pin-actions"><button class="act act-visit" data-act="visit">↗ 見る</button><button class="act act-buy" data-act="buy">🛒 購入</button><button class="act act-tap" data-act="tap">🎨 遊ぶ</button><button class="act act-share" data-act="share">🚀</button></div>
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">dogooooo アクキー</div><div class="pin-sub"><span class="av"></span>SAYoooooh</div><div class="pin-price">¥1,500</div></div>
     </div>
@@ -890,17 +887,18 @@
       <div class="modal-creator" id="aArtist"></div>
       <a class="art-visit" id="aVisit" href="#" target="_blank" rel="noopener">サイトにアクセス →</a>
       <a class="art-home" id="aHome" href="#" target="_blank" rel="noopener" hidden>作家の活動場所を見る ↗</a>
+      <a class="art-home" id="aTap" target="_blank" rel="noopener" hidden>🎨 COLOR TAPで遊ぶ</a>
       <div class="art-desc-h">説明</div>
       <div class="modal-desc" id="aDesc"></div>
+      <div class="modal-creator" id="aArtistMore"></div>
+      <div class="art-goods" id="aGoods" hidden></div>
+      <a class="art-follow" href="https://x.com/charamarl" target="_blank" rel="noopener"
+         onclick="if(window.cmEvent)cmEvent('follow_click',{place:'artwork_modal'});">𝕏 新しい作品の入荷を受け取る</a>
       <div class="art-react art-react-bottom">
         <button class="react-btn" id="aLike"><span class="ic">♡</span><span class="ct" id="aLikeCt">0</span></button>
         <button class="react-btn" id="aSave"><span class="ic">🔖</span><span class="lb" id="aSaveLb">保存</span></button>
         <button class="react-btn" id="aShare"><span class="ic">🚀</span><span class="lb">シェア</span></button>
       </div>
-      <div class="modal-creator" id="aArtistMore"></div>
-      <div class="art-goods" id="aGoods" hidden></div>
-      <a class="art-follow" href="https://x.com/charamarl" target="_blank" rel="noopener"
-         onclick="if(window.cmEvent)cmEvent('follow_click',{place:'artwork_modal'});">𝕏 新しい作品の入荷を受け取る</a>
     </div>
   </div>
 </div>
@@ -1402,28 +1400,23 @@
   });
   function shareProduct(char){const p=PRODUCTS[char];openShare(p.name,`https://charamarl.com/characters/${char}.html`);}
 
-  // ピン操作（商品）
+  // ピン操作（商品）。1回のタップで、そのキャラクターの作品の詳細を開く（2026-12-27 指示書 P0-2）。
+  // 黒いオーバーレイ（↗見る・🛒購入・🎨遊ぶ・🚀）は廃止。購入と COLOR TAP の入口は、詳細の中に出す。
+  // data-work = その商品のキャラクターの作品ID（商品ページの♡と同じID）。
+  // 作品がまだ読み込めていない・対応する作品が無い商品（ピンズ・パーカー・キャンバス）は、商品ページへ進む。
+  function openProductPin(pin,href){
+    const wid=pin.dataset.work;
+    if(wid&&ARTWORKS[wid]){ openArt(wid,{goods:href,tap:pin.dataset.tap||''}); return; }
+    if(pin.dataset.ev&&window.cmEvent)cmEvent(pin.dataset.ev,{from:'goods_tab'});
+    location.href=href;
+  }
   document.querySelectorAll('.pin[data-char]').forEach(pin=>{
-    const char=pin.dataset.char,color=pin.dataset.color;
-    pin.querySelectorAll('.act').forEach(btn=>btn.addEventListener('click',e=>{
-      e.preventDefault();e.stopPropagation();const a=btn.dataset.act;
-      if(a==='visit')window.open(PRODUCTS[char].site,'_blank');
-      else if(a==='buy')openModal(char,color);
-      else if(a==='tap')window.open(PRODUCTS[char].tap,'_blank');
-      else shareProduct(char);
-    }));
-    pin.addEventListener('click',()=>openModal(char,color));
+    const char=pin.dataset.char;
+    pin.addEventListener('click',()=>openProductPin(pin,'./characters/'+char+'.html'));
   });
-  // ピン操作（商品ページ直行型: レコマル/う〜ほ〜/dogooooo）
+  // 商品ページ直行型（レコマル/う〜ほ〜/dogooooo ほか）
   document.querySelectorAll('.pin.prodlink').forEach(pin=>{
-    const href=pin.dataset.href, tap=pin.dataset.tap, pname=pin.dataset.pname;
-    pin.querySelectorAll('.act').forEach(btn=>btn.addEventListener('click',e=>{
-      e.preventDefault();e.stopPropagation();const a=btn.dataset.act;
-      if(a==='tap')window.open(tap,'_blank');
-      else if(a==='share')openShare(pname,'https://charamarl.com'+href.replace('./','/'));
-      else { if(pin.dataset.ev&&window.cmEvent)cmEvent(pin.dataset.ev,{from:'goods_tab'}); location.href=href; }
-    }));
-    pin.addEventListener('click',()=>{ if(pin.dataset.ev&&window.cmEvent)cmEvent(pin.dataset.ev,{from:'goods_tab'}); location.href=href; });
+    pin.addEventListener('click',()=>openProductPin(pin,pin.dataset.href));
   });
   // ===== アートワーク・データ / モーダル =====
   // 実体は js/works_legacy.js（artist.html も同じファイルを読む）。
@@ -1434,6 +1427,10 @@
   const putSet=(k,s)=>localStorage.setItem(k,JSON.stringify([...s]));
   const artOverlay=document.getElementById('artOverlay');
   let curArt=null;
+  let curOpt={};       // 詳細をどのカードから開いたか（goods=先頭に出す商品ページ / tap=COLOR TAP の入口）
+  const TAP_OF={};     // 作品ID → COLOR TAP のページ（入口のあるカードから集める）
+  // 商品カードに COLOR TAP の入口があれば、そのキャラクターの作品の詳細にも出す
+  document.querySelectorAll('.pin[data-work][data-tap]').forEach(pin=>{ TAP_OF[pin.dataset.work]=pin.dataset.tap; });
   // サーバー集計(/api/react)。失敗時はローカルのみで動作
   let artCounts=null; // {roar:{likes,saves},...} 取得できたらオブジェクト
   let galleryList=[];  // TRENDINGの候補に使う（掲載作品ぜんぶ）
@@ -1468,7 +1465,11 @@
       var nm=function(t){return String(t||'').trim().toLowerCase().replace(/[\s'’.\-_+]/g,'');};
       var all=(window.CM_PRODUCTS||[]).filter(function(p){return who&&nm(p.creator)===nm(who);});
       var mine=all.filter(function(p){return p.gid&&p.gid===curArt;});
-      var goods=mine.concat(all.filter(function(p){return mine.indexOf(p)<0;})).slice(0,8);
+      // 商品カードから開いたときは、その商品を先頭に出す（買うところまでの道を切らない）
+      var pg0=function(t){return String(t||'').replace(/^\.\//,'').split('?')[0];};
+      var want=curOpt.goods?(window.CM_PRODUCTS||[]).filter(function(p){return pg0(p.page)===pg0(curOpt.goods);}):[];
+      var goods=want.concat(mine.filter(function(p){return want.indexOf(p)<0;}));
+      goods=goods.concat(all.filter(function(p){return goods.indexOf(p)<0;})).slice(0,8);
       if(!goods.length){g.hidden=true;g.innerHTML='';return;}
       var esc=function(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');};
       g.innerHTML='<div class="ag-h">🛒 '+esc(who)+'さんのグッズ</div><div class="ag-row">'+goods.map(function(p){
@@ -1500,8 +1501,14 @@
       if(showHome){ ah.href='/api/out?a='+encodeURIComponent(who.toLowerCase()); ah.textContent=(home.homeLabel?home.homeLabel:'作家の活動場所を見る')+' ↗'; ah.dataset.site=home.home; ah.dataset.art=curArt; ah.dataset.artistName=who; }
       else{ ah.removeAttribute('href'); ah.dataset.site=''; ah.dataset.art=''; ah.dataset.artistName=''; }
     })();
+    // COLOR TAP の入口（一覧の「🎨 遊ぶ」を廃止した代わり）。入口のあるカードから開いた作品だけに出す
+    (function(){
+      var at=document.getElementById('aTap'), tap=curOpt.tap||TAP_OF[curArt]||'';
+      at.hidden=!tap; if(tap)at.href=tap; else at.removeAttribute('href');
+    })();
     document.getElementById('aLikeCt').textContent=likeTotal(curArt);
     const lb=document.getElementById('aLike'); lb.classList.toggle('on',liked); lb.querySelector('.ic').textContent=liked?'♥':'♡';
+    lb.setAttribute('aria-pressed',String(liked)); lb.setAttribute('aria-label',liked?'いいねを取り消す':'いいね');
     const sb=document.getElementById('aSave'); sb.classList.toggle('on',saved); document.getElementById('aSaveLb').textContent=saved?'保存済み':'保存';
   }
 
@@ -1576,33 +1583,109 @@
       if(window.gtag) gtag('event','page_view',{ page_location: location.origin + u, page_title: document.title });
     }catch(e){}
   }
-  function openArt(id){curArt=id;renderArt();artOverlay.classList.add('open');document.body.style.overflow='hidden';artPageView(id);}
+  function openArt(id,opt){curArt=id;curOpt=opt||{};renderArt();artOverlay.classList.add('open');document.body.style.overflow='hidden';artPageView(id);}
   function closeArt(){artOverlay.classList.remove('open');document.body.style.overflow='';artPageView(null);}
   document.getElementById('artClose').addEventListener('click',closeArt);
   artOverlay.addEventListener('click',e=>{if(e.target===artOverlay)closeArt();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeArt();});
+  // /api/react へ送る。届かなかったら reject する（呼ぶ側で表示を戻す）
   function sendReact(id,type,op){
     const body={id,type,op};
     // 作品へのいいねだけ、節目のお知らせの対象にする（計測に入れない端末は対象外）
     let own=false;try{own=localStorage.getItem('cm_internal')==='1';}catch(e){}
     if(type==='like'&&op==='add'&&!own)body.ms=1;
-    fetch('/api/react',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-      .then(r=>r.ok?r.json():null)
+    return fetch('/api/react',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(r=>{if(!r.ok)throw new Error('react '+r.status);return r.json();})
       .then(d=>{if(d&&d.milestone&&window.cmLike1000){const a=ARTWORKS[id]||{};cmLike1000.hit(d.milestone,{title:a.title||'',artist:String(a.artistName||a.artist||'').replace(/^by\s+/,'').replace(/\s*[(（]@[^)）]*[)）]\s*$/,'').trim(),img:a.img||''});}
-        if(d&&typeof d.count==='number'){if(!artCounts)artCounts={};if(!artCounts[id])artCounts[id]={likes:0,saves:0};artCounts[id][type+'s']=d.count;if(curArt===id)renderArt();}})
-      .catch(()=>{});
+        return d||{};});
   }
-  document.getElementById('aLike').addEventListener('click',()=>{
-    const s=getSet(LK);const had=s.has(curArt);
-    had?s.delete(curArt):s.add(curArt);putSet(LK,s);
-    sendReact(curArt,'like',had?'remove':'add');
-    renderArt();
-    if(typeof cmSync==='function')cmSync();
-  });
+
+  // ===== いいね（一覧の♡と詳細の♡で共通。2026-12-27 指示書 P0-1）=====
+  // 保存先は従来のまま: 押したかどうか＝localStorage（LK）／数＝/api/react／ログイン中は cmSync。
+  // 押した瞬間に表示を変え（楽観的更新）、届かなかったら元に戻して知らせる。
+  // 同じ作品への連打は1件ずつ順に送り、最後の状態だけがサーバーに残るようにする。
+  const HEART_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+  const likeJobs={};   // 作品ID → {sending, server=サーバーに届いている状態, want=いま表示している状態}
+  function cmToast(msg){
+    let t=document.getElementById('cmToast');
+    if(!t){t=document.createElement('div');t.id='cmToast';t.className='cm-toast';t.setAttribute('role','status');t.setAttribute('aria-live','polite');document.body.appendChild(t);}
+    t.textContent=msg;t.classList.add('show');
+    clearTimeout(cmToast.tm);cmToast.tm=setTimeout(()=>t.classList.remove('show'),2600);
+  }
+  function paintLikeBtn(btn,set){
+    const on=(set||getSet(LK)).has(btn.dataset.workId);
+    const pin=btn.closest('.pin'), sub=pin&&pin.querySelector('.pin-sub');
+    const who=sub?sub.textContent.trim():'';
+    btn.setAttribute('aria-pressed',String(on));
+    btn.setAttribute('aria-label',(who?who+'の':'この')+(on?'作品のいいねを取り消す':'作品にいいね'));
+  }
+  function paintAllLikes(){const s=getSet(LK);masonryEl.querySelectorAll('.card-like').forEach(b=>paintLikeBtn(b,s));}
+  // 一覧・詳細・ランキングを、いまの状態にそろえる
+  function paintLike(id){
+    const s=getSet(LK);
+    masonryEl.querySelectorAll('.card-like').forEach(b=>{if(b.dataset.workId===id)paintLikeBtn(b,s);});
+    if(curArt===id&&artOverlay.classList.contains('open'))renderArt();
+    renderRanking();
+  }
+  function setLikeLocal(id,on){
+    const s=getSet(LK); if(s.has(id)===on)return;
+    on?s.add(id):s.delete(id); putSet(LK,s);
+    if(artCounts){ if(!artCounts[id])artCounts[id]={likes:0,saves:0}; artCounts[id].likes=Math.max(0,(artCounts[id].likes||0)+(on?1:-1)); }
+  }
+  function addLikeBtn(card,id){
+    const body=card.querySelector('.pin-body'); if(!body||body.querySelector('.card-like'))return;
+    const b=document.createElement('button');
+    b.type='button';b.className='card-like';b.dataset.workId=id;b.innerHTML=HEART_SVG;
+    body.appendChild(b);card.classList.add('has-like');paintLikeBtn(b);
+  }
+  function toggleLike(id,source,btn){
+    let job=likeJobs[id];
+    if(!job||!job.sending)job=likeJobs[id]={sending:false,server:getSet(LK).has(id),want:false};
+    const on=!getSet(LK).has(id);
+    job.want=on;
+    setLikeLocal(id,on);
+    paintLike(id);
+    if(on&&btn){btn.classList.remove('pop');void btn.offsetWidth;btn.classList.add('pop');}
+    if(!job.sending)flushLike(id);
+  }
+  function flushLike(id){
+    const job=likeJobs[id];
+    if(job.want===job.server){job.sending=false;if(typeof cmSync==='function')cmSync();return;}
+    job.sending=true;
+    const want=job.want;
+    sendReact(id,'like',want?'add':'remove').then(d=>{
+      job.server=want;
+      if(typeof d.count==='number'){
+        if(!artCounts)artCounts={};if(!artCounts[id])artCounts[id]={likes:0,saves:0};
+        // 返事を待つあいだにもう一度押されていたら、その分を足し引きして出す
+        artCounts[id].likes=Math.max(0,d.count+(job.want===want?0:(job.want?1:-1)));
+        paintLike(id);
+      }
+      flushLike(id);
+    }).catch(()=>{
+      // 届かなかった: サーバーに届いている状態へ戻して、知らせる
+      job.sending=false;job.want=job.server;
+      setLikeLocal(id,job.server);
+      paintLike(id);
+      cmToast('保存できませんでした');
+      if(typeof cmSync==='function')cmSync();
+    });
+  }
+  // 一覧の♡。カードより先に受けて、詳細を開かせない（click だけ。touchstart では動かさない）
+  masonryEl.addEventListener('click',e=>{
+    const btn=e.target.closest&&e.target.closest('.card-like'); if(!btn)return;
+    e.preventDefault();e.stopPropagation();
+    toggleLike(btn.dataset.workId,'list',btn);
+  },true);
+  // 戻るボタンで帰ってきたとき（別のページで押した♡を映す）
+  window.addEventListener('pageshow',e=>{if(e.persisted)paintAllLikes();});
+  document.getElementById('aLike').addEventListener('click',()=>{ if(curArt)toggleLike(curArt,'detail',null); });
   document.getElementById('aSave').addEventListener('click',()=>{
-    const s=getSet(SV);const had=s.has(curArt);
+    const s=getSet(SV);const had=s.has(curArt);const id=curArt;
     had?s.delete(curArt):s.add(curArt);putSet(SV,s);
-    sendReact(curArt,'save',had?'remove':'add');
+    sendReact(id,'save',had?'remove':'add')
+      .then(d=>{if(typeof d.count==='number'){if(!artCounts)artCounts={};if(!artCounts[id])artCounts[id]={likes:0,saves:0};artCounts[id].saves=d.count;}})
+      .catch(()=>{});
     renderArt();
     if(typeof cmSync==='function')cmSync();
   });
@@ -1642,20 +1725,9 @@
     const gm=!artId&&site&&String(site).match(/[?&]g=(g[a-f0-9]{12})(?![a-f0-9])/);
     const gid=()=>(gm&&ARTWORKS[gm[1]])?gm[1]:null;
     const openSelf=()=>{ const g=gid(); if(g)openArt(g); else if(/^https?:/.test(site))window.open(site,'_blank'); else location.href=site; };
-    card.querySelectorAll('.act').forEach(btn=>btn.addEventListener('click',e=>{
-      e.preventDefault();e.stopPropagation();const a=btn.dataset.act;
-      if(a==='tap')window.open(card.dataset.tap||site,'_blank');
-      else if(a==='share'){
-        const sid=artId||gid();
-        if(sid){const w=ARTWORKS[sid];openShare(`${w.title} ${w.artist||''}`.trim(),artShareUrl(sid));}
-        else openShare('CHARAMARL',site||location.origin);
-      }
-      else if(gm)openSelf();
-      else if(site){
-        if(window.cmOutClick)cmOutClick(site,{place:'pin',id:artId||'',artist:(card.querySelector('.pin-sub')||{}).textContent||''});
-        window.open((window.cmOutMark||String)(outUrl(artId,site)||site),'_blank');
-      }
-    }));
+    // ♡（この作品のID）。COLOR TAP の入口があるカードは、詳細に出すために控えておく
+    const likeId=artId||(gm&&gm[1]);
+    if(likeId){ addLikeBtn(card,likeId); if(card.dataset.tap)TAP_OF[likeId]=card.dataset.tap; }
     if(artId) card.addEventListener('click',()=>openArt(artId));
     else if(site) card.addEventListener('click',openSelf);
   }
@@ -1690,7 +1762,6 @@
       const stateTxt={EVENT:'イベント',INTERVIEW:'インタビュー'}[catTxt];
       if(sub&&stateTxt&&!p.querySelector('.pin-state')){
         const t=document.createElement('span');t.className='pin-state';t.textContent=stateTxt;sub.insertAdjacentElement('afterend',t);
-        sub.style.display='inline-flex';
       }
       if(!im.querySelector('.ob-chip')&&members.has(artistOf(p))){
         const s=document.createElement('span');s.className='ob-chip';s.textContent='🎪';s.title='OPENING MEMBER';im.appendChild(s);
@@ -1715,8 +1786,7 @@
     div.className='pin art';
     if(a.ts)div.dataset.ts=a.ts;
     if(a.link)div.dataset.site=a.link;
-    div.innerHTML=`<div class="pin-img"><img src="${esc(thumbUrl(a.img,384))}" data-full="${esc(a.img)}" onerror="if(this.dataset.full&&this.src!==this.dataset.full){this.src=this.dataset.full;}" alt="${esc(a.title)}" loading="lazy">
-        <div class="pin-actions">${a.link?'<button class="act act-visit" data-act="visit">↗ 見る</button>':''}<button class="act act-share" data-act="share">🚀</button></div></div>
+    div.innerHTML=`<div class="pin-img"><img src="${esc(thumbUrl(a.img,384))}" data-full="${esc(a.img)}" onerror="if(this.dataset.full&&this.src!==this.dataset.full){this.src=this.dataset.full;}" alt="${esc(a.title)}" loading="lazy"></div>
       <div class="pin-body"><div class="pin-cat">${esc(a.cat||'ARTWORK')}</div><div class="pin-title">${esc(a.title)}</div><div class="pin-sub"><span class="av"></span>${esc(a.artist)}</div></div>`;
     masonryEl.appendChild(div);
     wireArtPin(div,a.id);
@@ -1916,6 +1986,7 @@
     // アカウントのコレクションをこの端末へマージ
     const merge=(k,arr)=>{const s=getSet(k);(arr||[]).forEach(x=>s.add(x));putSet(k,s);};
     merge(LK,d.likes);merge(SV,d.saves);
+    paintAllLikes();
     if(curArt)renderArt();
     // 作品を持つアカウントで、活動場所のリンクの確認が未了なら、アイコンに赤い点と、メニューの1行を出す（運営アカウントにも出す）
     {
