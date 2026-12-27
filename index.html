@@ -263,6 +263,11 @@
   .pin-state{display:block;width:max-content;margin:0 0 4px;}
   .pin-price{display:block;width:max-content;max-width:100%;margin-top:0;}
   .pin-new,.sale-badge,.ob-chip{pointer-events:none;} /* バッジは表示だけ（タップを受けない） */
+  /* 絵を主役に、文字は背景に（2026-12-27 指示書 P1-4）。作家名は小さく・薄く。消さない。
+     値段は、絵の上の「🛒」バッジに入れる。下の値段ピルの行は出さない（バッジを作る元として要素は残す）。 */
+  .pin-sub{font-size:12px;font-weight:500;color:#8b867d;}
+  .pin-sub .av{width:18px;height:18px;margin:-2px 6px 0 0;opacity:.85;}
+  .pin-price{display:none;}
   .card-like{position:absolute;right:0;top:2px;width:44px;height:44px;display:grid;place-items:center;padding:0;background:none;border:0;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
   .card-like svg{width:24px;height:24px;fill:none;stroke:#9a958c;stroke-width:2;stroke-linejoin:round;pointer-events:none;}
   .card-like[aria-pressed="true"] svg{fill:#ff4d7d;stroke:#ff4d7d;}
@@ -435,7 +440,7 @@
 <header>
   <div class="header-in">
     <a class="logo" href="./index.html"><span class="a">CHARA</span><span class="b">MARL</span></a>
-    <div class="search"><span class="ic">🔍</span><input type="text" placeholder="キャラクターやアーティストを検索..."></div>
+    <div class="search"><span class="ic" aria-hidden="true">🔍</span><input type="text" placeholder="キャラクターやアーティストを検索..." aria-label="キャラクターやアーティストを検索"></div>
     <nav class="main">
       <a href="#discover">キャラクター</a>
       <a href="#artist">アーティスト</a>
@@ -530,7 +535,7 @@
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">PUTTI アクキー</div><div class="pin-sub"><span class="av"></span>DinoRenny</div><div class="pin-price">¥1,500</div></div>
     </div>
 
-    <div class="pin prodlink" data-href="./characters/pins.html" data-pname="ピンズ（丸25mm・12種）" data-ev="click_pins_entry">
+    <div class="pin prodlink" data-href="./characters/pins.html" data-pname="ピンズ（丸25mm・12種）" data-ev="click_pins_entry" data-badge="¥1,800〜">
       <div class="pin-img prod"><img src="./img/t/pins/pins_all.webp" alt="ピンズ（丸25mm・12種）">
       </div>
       <div class="pin-body"><div class="pin-cat">PRODUCT</div><div class="pin-title">ピンズ（丸25mm・12種）</div><div class="pin-sub"><span class="av"></span>CHARAMARL</div><div class="pin-price">¥1,800／4個 ¥4,400</div></div>
@@ -826,7 +831,7 @@
 <!-- PRODUCT MODAL -->
 <div class="modal-overlay" id="modalOverlay">
   <div class="modal">
-    <button class="modal-close" id="modalClose">×</button>
+    <button class="modal-close" id="modalClose" aria-label="閉じる">×</button>
     <div class="modal-img"><img id="mImg" src="" alt=""></div>
     <div class="modal-info">
       <h2 id="mName"></h2>
@@ -880,7 +885,7 @@
 
 <div class="modal-overlay" id="artOverlay">
   <div class="modal">
-    <button class="modal-close" id="artClose">×</button>
+    <button class="modal-close" id="artClose" aria-label="閉じる">×</button>
     <div class="modal-img art"><div class="abg" id="aBg"></div><img id="aImg" src="" alt=""></div>
     <div class="modal-info">
       <h2 id="aTitle"></h2>
@@ -1164,62 +1169,97 @@
   function pinText(pin){
     return ['.pin-title','.pin-sub','.pin-cat'].map(s=>{const el=pin.querySelector(s);return el?el.textContent:'';}).join(' ').toLowerCase();
   }
-  // 表示中のピンを作家ごとに散らす（CSS columnsは縦流しなので、列数を考慮して縦・横とも隣り合わないよう配置）
-  // 7日以内に掲載された作品を先頭に固定する。
-  // interleaveVisible()が作家バラけ順に並べ直すので、その「後」に効かせる必要がある。
-  // 並び替えが「おすすめ順」のときだけ適用（人気順・新着順を選んだら邪魔しない）。
-  function hoistNewVisible(){
-    const act=document.querySelector('.sort-opt.active');
-    if(act&&act.dataset.sort!=='reco')return;
-    const WEEK=Date.now()-7*864e5;
-    const fresh=[...masonryEl.querySelectorAll('.pin:not(.cat-hide)')]
-      .filter(p=>Number(p.dataset.ts||0)>WEEK);
-    if(!fresh.length)return;
-    // 🔴 先頭へ差し込むので、古い順に回すと新しいものが先頭に残る。
-    //    2026-09-29、reverse() だけだったため DOM の並び次第で
-    //    #04（9/23）が #05（9/29）より上に出ていた。ts で並べてから回す。
-    fresh.sort((a,b)=>Number(a.dataset.ts||0)-Number(b.dataset.ts||0))
-      .forEach(p=>masonryEl.insertBefore(p,masonryEl.firstChild));
+  // ===== おすすめ順の並べ方（2026-12-27 指示書 P1-5）=====
+  // ・同じ作家は、直前4枚以内に出さない。
+  // ・同じキャラクター（商品とその絵・同じ作品の重複掲載）は、直前8枚以内に出さない。
+  // ・7日以内の新着は先頭に寄せる。新着どうしで作家が続くときは、あいだにほかの作品をはさむ。
+  // ・作家は均等な抽選で選ぶ。残り点数の多い順に選ぶと、作品が1点の作家が必ず最後尾になる
+  //   （らすべっとさんが何度読み込んでも112/120位だった 2026-09-08）。
+  //   ただし多作の作家を後回しにしすぎると最後に固まるので、「いま出さないと間隔を保てなくなる」ときはその作家を先に出す。
+  // ・どうしても候補が無いときだけ、間隔を縮める。
+  // ・新着順・人気順のときは並べ替えない（選んだ順を崩さない）。
+  const GAP_ARTIST=4, GAP_CHAR=8;
+  const pinArtist=p=>{const el=p.querySelector('.pin-sub');return el?el.textContent.trim():(p.dataset.site||'');};
+  const pinChar=p=>{const b=p.querySelector('.card-like');return p.dataset.work||p.dataset.art||(b?b.dataset.workId:'')||'';};
+  function isReco(){const act=document.querySelector('.sort-opt.active');return !act||act.dataset.sort==='reco';}
+  function spacedOnce(pins){
+    const WEEK=Date.now()-7*864e5, isNew=p=>Number(p.dataset.ts||0)>WEEK;
+    const pool=pins.slice();
+    for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+    const groups=new Map();   // 作家 → 残りのカード
+    pool.forEach(p=>{const k=pinArtist(p);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p);});
+    // 同じキャラクターのカード（商品とその絵など）は、作家ごとの順番の中でも続かないようにしておく
+    for(const [k,arr] of groups){
+      if(arr.length<3)continue;
+      const rest=arr.slice(), o=[];
+      while(rest.length){const last=o.length?pinChar(o[o.length-1]):'';let i=rest.findIndex(x=>!last||pinChar(x)!==last);if(i<0)i=0;o.push(rest.splice(i,1)[0]);}
+      groups.set(k,o);
+    }
+    let newLeft=pool.filter(isNew).length;
+    // 横の隣（CSS columns は縦に流れるので、左隣は rows 枚前）も、できれば同じ作家にしない
+    const w=masonryEl.clientWidth||1200, cols=Math.max(1,Math.min(5,Math.round(w/220)))||3, rows=Math.ceil(pins.length/cols);
+    const out=[], outA=[], outC=[];
+    // カードが少ない絞り込みでは、4枚あける並びがそもそも作れないことがある（例: 7枚のうち4枚が同じ作家）。
+    // その顔ぶれで作れるいちばん広い間隔を、最初に決める。
+    let G=GAP_ARTIST;
+    { let M=0,t=0; for(const arr of groups.values()){ if(arr.length>M){M=arr.length;t=1;}else if(arr.length===M)t++; }
+      while(G>0&&M>1&&(M-1)*(G+1)+t>pins.length)G--; }
+    // 候補が尽きたときの縮め方: まず作家の間隔を1枚まで縮め（隣り合わせにはしない）、次にキャラクターの間隔、最後に隣り合わせを許す
+    const STEPS=[];
+    for(let g=G;g>=1;g--)STEPS.push([g,GAP_CHAR]);
+    for(let c=GAP_CHAR-2;c>=0;c-=2)STEPS.push([Math.min(G,1),c]);
+    STEPS.push([0,0]);
+    // 作家 k を次に出したあと、残りを間隔どおりに並べきれるか（残りがいちばん多い作家で見る）
+    const fits=(k,gap)=>{
+      const left=pins.length-out.length-1; let M=0,t=0;
+      for(const [a,arr] of groups){const c=arr.length-(a===k?1:0); if(c>M){M=c;t=1;}else if(c===M&&c>0)t++;}
+      return M<=1||(M-1)*(gap+1)+t<=left;
+    };
+    let bad=0;   // 間隔を縮めた回数（0 なら、決めた間隔どおりに並んだ）
+    while(out.length<pins.length){
+      let pick=null;
+      for(let relax=0;!pick;relax++){
+        const ga=STEPS[relax][0], gc=STEPS[relax][1];
+        const ra=new Set(outA.slice(Math.max(0,outA.length-ga))), rc=new Set(outC.slice(Math.max(0,outC.length-gc)).filter(Boolean));
+        const cands=onlyNew=>{const c=[];for(const [k,arr] of groups){if(ra.has(k))continue;const p=arr.find(x=>(!onlyNew||isNew(x))&&!rc.has(pinChar(x)));if(p)c.push([k,p]);}return c;};
+        // 新着を先に。ただし「いま出さないと間隔を保てなくなる」作家がいるときは、新着より先にその作家を出す
+        const cNew=newLeft>0?cands(true):[], cAll=cands(false);
+        if(!cAll.length)continue;
+        let ok=cNew.filter(x=>fits(x[0],ga));
+        if(!ok.length)ok=cAll.filter(x=>fits(x[0],ga));
+        if(!ok.length){const c=cNew.length?cNew:cAll;ok=[c.reduce((a,b)=>groups.get(b[0]).length>groups.get(a[0]).length?b:a)];}
+        const left=out.length>=rows?outA[out.length-rows]:null;
+        const pref=ok.filter(x=>x[0]!==left); if(pref.length)ok=pref;
+        pick=ok[Math.floor(Math.random()*ok.length)];
+        if(relax>0)bad++;
+      }
+      const arr=groups.get(pick[0]); arr.splice(arr.indexOf(pick[1]),1); if(!arr.length)groups.delete(pick[0]);
+      if(isNew(pick[1]))newLeft--;
+      out.push(pick[1]); outA.push(pick[0]); outC.push(pinChar(pick[1]));
+    }
+    return {out,bad};
+  }
+  // 抽選なので、まれに終わりぎわで間隔が足りなくなる。そのときは並べ直す（6回まで。いちばん崩れの少ないものを使う）
+  function spacedOrder(pins){
+    let best=null;
+    for(let i=0;i<6;i++){const r=spacedOnce(pins);if(!best||r.bad<best.bad)best=r;if(!best.bad)break;}
+    return best.out;
+  }
+  // 表示中のカードを、おすすめ順の並べ方で置き直す（絞り込みのあとも間隔が効くように）
+  function arrangeVisible(){
+    if(!isReco())return;
+    const vis=[...masonryEl.querySelectorAll('.pin:not(.cat-hide)')];
+    if(vis.length<3)return;
+    spacedOrder(vis).forEach(p=>masonryEl.appendChild(p));
   }
 
   // インタビューは読みもの。作家を散らす対象ではなく、最新が上にあるべき。
-  // 全部 artist=CHARAMARL なので interleaveVisible() は groups.size<2 で素通りする。
   function sortVisibleByDate(){
     [...masonryEl.querySelectorAll('.pin:not(.cat-hide)')]
       .sort((a,b)=>Number(b.dataset.ts||0)-Number(a.dataset.ts||0))
       .forEach(p=>masonryEl.appendChild(p));
   }
 
-  function interleaveVisible(){
-    const vis=[...masonryEl.querySelectorAll('.pin:not(.cat-hide)')];
-    if(vis.length<3)return;
-    const key=p=>{const el=p.querySelector('.pin-sub');return el?el.textContent.trim():'';};
-    const groups=new Map();
-    vis.forEach(p=>{const k=key(p);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p);});
-    if(groups.size<2)return;
-    // 実際の列数を測る(1行に何枚並ぶか)
-    const w=masonryEl.clientWidth||1200;
-    const cols=Math.max(1,Math.min(5,Math.round(w/220))) || 3;
-    const rows=Math.ceil(vis.length/cols);
-    const out=[];
-    // 縦(直前)と横(左隣=rows個前)の両方を避けて選ぶ
-    for(let i=0;i<vis.length;i++){
-      const above = out[i-1] ? key(out[i-1]) : '';          // 同じ列の1つ上
-      const left  = (i>=rows && out[i-rows]) ? key(out[i-rows]) : ''; // 左隣の列の同じ高さ
-      // 「残りが多い作家を優先」だと、作品が1点の人は必ず最後尾に固定される
-      // （らすべっとさんが何度読み込んでも112/120位だった 2026-09-08）。
-      // 作家ごとに均等な抽選にして、全員に上位の目が回るようにする。
-      const cand=[];
-      for(const [k,arr] of groups){ if(!arr.length||k===above||k===left)continue; cand.push(k); }
-      let best=cand.length?cand[Math.floor(Math.random()*cand.length)]:null;
-      if(best===null){ // 避けられない場合は縦だけ避ける
-        for(const [k,arr] of groups){ if(arr.length&&k!==above){best=k;break;} }
-      }
-      if(best===null){ for(const [k,arr] of groups){ if(arr.length){best=k;break;} } }
-      out.push(groups.get(best).shift());
-    }
-    out.forEach(p=>masonryEl.appendChild(p));
-  }
   function applyFilters(){
     let shown=0;
     masonryEl.querySelectorAll('.pin').forEach(pin=>{
@@ -1230,9 +1270,8 @@
       pin.classList.toggle('cat-hide',!hit);
       if(hit)shown++;
     });
-    interleaveVisible();
+    arrangeVisible();
     if(curCat==='INTERVIEW')sortVisibleByDate();
-    hoistNewVisible();
     masonryEl.classList.remove('filtering');void masonryEl.offsetWidth;masonryEl.classList.add('filtering');
     masonryEl.style.display=shown?'':'none';
     catEmpty.hidden=shown>0;
@@ -1324,6 +1363,7 @@
     else if(mode==='new')  // 掲載日の新しい順。日付を持たない固定ピン(グッズ等)は末尾へ
       pins=baseOrder.map((p,i)=>({p,i,t:Number(p.dataset.ts||0)})).sort((a,b)=>(b.t-a.t)||(a.i-b.i)).map(o=>o.p);
     pins.forEach(p=>masonryEl.appendChild(p));
+    if(mode==='reco'){ arrangeVisible(); if(curCat==='INTERVIEW')sortVisibleByDate(); }
     masonryEl.classList.remove('filtering');void masonryEl.offsetWidth;masonryEl.classList.add('filtering');
   }
   sortBtn.addEventListener('click',e=>{e.stopPropagation();sortMenu.hidden=!sortMenu.hidden;});
@@ -1488,7 +1528,9 @@
       var av=document.getElementById('aVisit'), ah=document.getElementById('aHome');
       var isG=/^g[a-f0-9]{12}$/.test(String(curArt));
       if(a.site){
-        av.href=outUrl(curArt,a.site)||a.site; av.textContent=window.cmOutLabel?cmOutLabel(a.site,a.linkLabel):'サイトにアクセス →'; av.style.display='';
+        // 行き先がこのサイトの商品ページ（昔からの4キャラクター）のときは、「公式サイト」ではなく買える場所だと書く
+        var inShop=/^\.?\/?characters\//.test(String(a.site));
+        av.href=outUrl(curArt,a.site)||a.site; av.textContent=inShop?'グッズを見る・購入する →':(window.cmOutLabel?cmOutLabel(a.site,a.linkLabel):'サイトにアクセス →'); av.style.display='';
         av.dataset.site=a.site; av.dataset.level='work';
       }else if(home&&home.home&&isG){
         av.href='/api/out?a='+encodeURIComponent(who.toLowerCase()); av.textContent=window.cmOutLabel?cmOutLabel(home.home,home.homeLabel):'サイトにアクセス →'; av.style.display='';
@@ -1792,56 +1834,6 @@
     wireArtPin(div,a.id);
     baseOrder.push(div);
   }
-  // 作品の並びを読み込みのたびに入れ替える(2026-09-08)。
-  // それまで「おすすめ順」がAPIの返り順のまま固定で、同じ人が毎回最下部にいた
-  // （らすべっとさん112/120位・かるきさん81位が何度読み込んでも同じ）。
-  // 誰にも順番が回ってこないので、作品ピンだけシャッフルする。
-  // 商品ピン(.prod)は売り場なので位置を動かさない。
-  function shuffleArt(){
-    const idx=[], art=[];
-    baseOrder.forEach((p,i)=>{ if(!p.querySelector('.pin-img.prod')){ idx.push(i); art.push(p); } });
-    for(let i=art.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [art[i],art[j]]=[art[j],art[i]]; }
-    idx.forEach((pos,k)=>{ baseOrder[pos]=art[k]; });
-  }
-
-  // 同一アーティストが連続しないように交互配置（多い人から順に間隔を空けて散らす）
-  function interleaveByArtist(){
-    const key=p=>{const el=p.querySelector('.pin-sub');return el?el.textContent.trim():p.dataset.site||'';};
-    const groups=new Map();
-    baseOrder.forEach(p=>{const k=key(p);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p);});
-    // 残り点数が「多い順」に固定で選ぶと、作品が1点の作家は必ず最後尾になる。
-    // （らすべっとさんが何度読み込んでも112/120位だった 2026-09-08）
-    // 残り点数を重みにしたランダム抽選に変更。多い人がよく出て散る性質は保ったまま、
-    // 1点の人にも先頭に出る目が回ってくる。
-    const out=[];let last='';
-    while(out.length<baseOrder.length){
-      // 残り点数を重みにすると、1点の作家はやはり後ろに寄る（実測98〜116位）。
-      // 作家ごとに均等に選ぶ。こうすると全作家の1点目が最初の36枠に入り、
-      // 多作の人の2点目以降がそのあとに続く。
-      const cand=[];
-      for(const [k,arr] of groups){ if(!arr.length||k===last)continue; cand.push(k); }
-      let best=null;
-      if(cand.length){
-        best=cand[Math.floor(Math.random()*cand.length)];
-      } else {
-        for(const [k,arr] of groups){if(arr.length){best=k;break;}}
-      }
-      out.push(groups.get(best).shift());last=best;
-    }
-    baseOrder.length=0;baseOrder.push(...out);
-    out.forEach(p=>masonryEl.appendChild(p));
-  }
-
-  // 7日以内に掲載された作品を先頭に出す（キャプションを伏せた分、新しさは並び順でも示す）
-  function hoistNew(){
-    const WEEK=Date.now()-7*864e5, fresh=[], rest=[];
-    baseOrder.forEach(p=>(Number(p.dataset.ts||0)>WEEK?fresh:rest).push(p));
-    if(!fresh.length)return;
-    const out=[...fresh,...rest];
-    baseOrder.length=0;baseOrder.push(...out);
-    out.forEach(p=>masonryEl.appendChild(p));
-  }
-
 
   // ?a=作家名 で来たら作家ページへ転送する。
   // 以前このパラメータには処理が無く、note記事やDMで配ったリンクが素通りしていた。
@@ -1862,12 +1854,11 @@
     renderRanking();          // 候補が揃ったので人気順を出し直す
     renderCtaChars();         // CTAの作品もギャラリーから
     d.list.forEach(addGalleryItem);
-    shuffleArt();
     // ようこそモーダルの参加組数を実データで更新
     const wc=document.getElementById('wCount');
     if(wc){const s=new Set(d.list.map(a=>a.artist));['DinoRenny','ahoyoung'].forEach(a=>s.add(a));s.delete('CHARAMARL');wc.textContent=s.size;}
-    interleaveByArtist();
-    hoistNew();
+    // おすすめ順の土台（baseOrder）。読み込みのたびに入れ替わる。画面の並びは applyFilters() が、表示中のカードで並べ直す
+    { const o=spacedOrder(baseOrder); baseOrder.length=0; baseOrder.push(...o); o.forEach(p=>masonryEl.appendChild(p)); }
     decoratePins();
     applyFilters();
     openDeepLink();
@@ -1953,7 +1944,8 @@
   // 販売中バッジ(価格つきピン=商品)を自動付与
   document.querySelectorAll('.pin').forEach(p=>{
     if(p.querySelector('.pin-price')&&!p.querySelector('.sale-badge')){
-      const b=document.createElement('div');b.className='sale-badge';b.textContent='🛒 販売中';
+      // 値段はバッジに入れる（下の値段ピルは出さない）。長いものは data-badge で短く
+      const b=document.createElement('div');b.className='sale-badge';b.textContent='🛒 '+(p.dataset.badge||p.querySelector('.pin-price').textContent.trim());
       const im=p.querySelector('.pin-img');if(im)im.appendChild(b);
     }
   });
