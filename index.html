@@ -69,10 +69,10 @@
   /* スマホ: 検索欄が縮めず(min-width:auto)ヘッダーが402pxまで広がり横はみ出し(2026-10-03 計測・360/390幅)。縮められるようにし余白も詰める */
   .search{min-width:0;} .search input{min-width:0;}
   @media(max-width:480px){
-    .header-in{padding:10px 14px;gap:10px;}
+    .header-in{padding:10px 14px;gap:8px;}
     .logo{font-size:19px;letter-spacing:.04em;}
-    .header-icons{gap:8px;}
-    .search input{padding:8px 12px 8px 32px;font-size:12px;} .search .ic{left:11px;}
+    .header-icons{gap:6px;}
+    .search input{padding:8px 8px 8px 30px;font-size:12px;} .search .ic{left:10px;} /* 360px で「検索」の2文字が入る幅にする（2026-12-27） */
   }
 
   /* HERO */
@@ -122,8 +122,8 @@
   .vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;}
   .sec-eyebrow{font-size:12px;font-weight:900;letter-spacing:.14em;color:var(--orange);}
   .sec-title{font-size:clamp(17px,4.6vw,22px);font-weight:900;margin:4px 0 0;}
-  .sec-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:18px;}
-  .sec-more{font-size:12px;font-weight:800;color:#555;background:#fff;border:1px solid var(--line);border-radius:20px;padding:8px 16px;cursor:pointer;text-decoration:none;}
+  .sec-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:18px;gap:12px;}
+  .sec-more{font-size:12px;font-weight:800;color:#555;background:#fff;border:1px solid var(--line);border-radius:20px;padding:8px 16px;cursor:pointer;text-decoration:none;white-space:nowrap;flex:none;}
 
   /* NEW ARRIVALS（新着作品の横スクロール） */
   .newrow{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;}
@@ -1286,6 +1286,23 @@
   }));
   // 検索ボックス
   const searchInput=document.querySelector('.search input');
+  // 入力欄が狭くて長い文言が途中で切れる幅では、短い「検索」にする（2026-12-27 指示書 P2-7）
+  (function(){
+    const LONG=searchInput.placeholder; let ctx=null;
+    const fit=()=>{
+      const cs=getComputedStyle(searchInput), px=v=>parseFloat(v)||0;
+      const room=searchInput.offsetWidth-px(cs.borderLeftWidth)-px(cs.borderRightWidth)-px(cs.paddingLeft)-px(cs.paddingRight);
+      if(!ctx)ctx=document.createElement('canvas').getContext('2d');
+      ctx.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+      const fitsIn=t=>ctx.measureText(t).width+2<=room;
+      const want=fitsIn(LONG)?LONG:(fitsIn('検索')?'検索':'');   // それも入らない幅では、虫めがねだけ
+      if(searchInput.placeholder!==want)searchInput.placeholder=want;
+    };
+    fit(); window.addEventListener('resize',fit);
+    // カートのボタンなどがあとから入って、入力欄の幅が変わる。幅が変わるたびに見直す
+    if(window.ResizeObserver)new ResizeObserver(fit).observe(searchInput);
+    if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+  })();
   searchInput.addEventListener('input',()=>{
     const q=searchInput.value.trim().toLowerCase();
     const started=!curQuery&&q;
@@ -1448,6 +1465,11 @@
     const wid=pin.dataset.work;
     if(wid&&ARTWORKS[wid]){ openArt(wid,{goods:href,tap:pin.dataset.tap||''}); return; }
     if(pin.dataset.ev&&window.cmEvent)cmEvent(pin.dataset.ev,{from:'goods_tab'});
+    if(window.cmEvent){
+      // 対応する作品の無い商品。work_id には商品ページの名前（pins など）を入れる
+      const el=pin.querySelector('.pin-price'), m=el&&el.textContent.replace(/,/g,'').match(/\d+/);
+      cmEvent('purchase_click',{work_id:String(href).replace(/^.*\//,'').replace(/\.html.*$/,''),price:m?Number(m[0]):0});
+    }
     location.href=href;
   }
   document.querySelectorAll('.pin[data-char]').forEach(pin=>{
@@ -1515,7 +1537,7 @@
       g.innerHTML='<div class="ag-h">🛒 '+esc(who)+'さんのグッズ</div><div class="ag-row">'+goods.map(function(p){
         var pg=String(p.page||'').replace(/^\.\//,'./').replace(/[?&]utm_[a-z]+=[^&]*/g,'').replace(/&/,'?');
         var me=mine.indexOf(p)>=0;
-        return '<a'+(me?' class="me" data-cv="1"':'')+' href="'+esc(pg+(pg.indexOf('?')>=0?'&':'?')+'utm_source=artwork_modal')+'"><img src="'+esc(p.img)+'" alt="" loading="lazy"><div class="ag-n">'+(me?'この絵のキャンバス':esc(p.name))+'</div><div class="ag-p">¥'+Number(p.price).toLocaleString()+'</div></a>';
+        return '<a'+(me?' class="me" data-cv="1"':'')+' data-price="'+Number(p.price)+'" href="'+esc(pg+(pg.indexOf('?')>=0?'&':'?')+'utm_source=artwork_modal')+'"><img src="'+esc(p.img)+'" alt="" loading="lazy"><div class="ag-n">'+(me?'この絵のキャンバス':esc(p.name))+'</div><div class="ag-p">¥'+Number(p.price).toLocaleString()+'</div></a>';
       }).join('')+'</div>';
       g.hidden=false;
       var cv=g.querySelector('a[data-cv]');
@@ -1625,7 +1647,24 @@
       if(window.gtag) gtag('event','page_view',{ page_location: location.origin + u, page_title: document.title });
     }catch(e){}
   }
-  function openArt(id,opt){curArt=id;curOpt=opt||{};renderArt();artOverlay.classList.add('open');document.body.style.overflow='hidden';artPageView(id);}
+  // 計測用: 作品の作家名（「by 」と @ハンドルを外す）
+  function workArtist(id){
+    const a=ARTWORKS[id];
+    if(a)return String(a.artistName||a.artist||'').replace(/^by\s+/,'').replace(/\s*[(（]@[^)）]*[)）]\s*$/,'').trim();
+    const b=[...masonryEl.querySelectorAll('.card-like')].find(x=>x.dataset.workId===id);
+    return b?pinArtist(b.closest('.pin')):'';
+  }
+  // 計測用: 外へ出るリンクの種別（SNS / ショップ / リンク集 / その他）
+  function outKindJa(url){
+    const k=window.cmOutKind?cmOutKind(url):'other';
+    return ({x:'SNS',instagram:'SNS',sns:'SNS',shop:'ショップ',link:'リンク集'})[k]||'その他';
+  }
+  const isExternal=url=>{try{return new URL(url,location.href).origin!==location.origin;}catch(e){return false;}};
+  const priceOfPage=page=>{const b=String(page||'').replace(/^\.\//,'').split('?')[0];const p=(window.CM_PRODUCTS||[]).find(x=>String(x.page||'').replace(/^\.\//,'').split('?')[0]===b);return p?{id:p.id,price:p.price}:null;};
+  function openArt(id,opt){
+    curArt=id;curOpt=opt||{};renderArt();artOverlay.classList.add('open');document.body.style.overflow='hidden';artPageView(id);
+    if(window.cmEvent){const a=ARTWORKS[id]||{};cmEvent('detail_open',{work_id:id,artist:workArtist(id),category:a.cat||((window.CM_LEGACY_WORKS||[]).find(w=>w.id===id)||{}).cat||''});}
+  }
   function closeArt(){artOverlay.classList.remove('open');document.body.style.overflow='';artPageView(null);}
   document.getElementById('artClose').addEventListener('click',closeArt);
   artOverlay.addEventListener('click',e=>{if(e.target===artOverlay)closeArt();});
@@ -1688,6 +1727,7 @@
     setLikeLocal(id,on);
     paintLike(id);
     if(on&&btn){btn.classList.remove('pop');void btn.offsetWidth;btn.classList.add('pop');}
+    if(window.cmEvent)cmEvent('like_click',{source:source,work_id:id,artist:workArtist(id),state:on?'on':'off'});
     if(!job.sending)flushLike(id);
   }
   function flushLike(id){
@@ -1737,12 +1777,24 @@
   });
   // 送客ボタン(作品モーダル)の分割計測。行き先の種別ごとに click_artist_{種別} を送る
   document.getElementById('aHome').addEventListener('click',function(){
+    if(window.cmEvent&&this.dataset.site&&isExternal(this.dataset.site))cmEvent('external_click',{artist:this.dataset.artistName||'',destination:outKindJa(this.dataset.site)});
     if(this.dataset.site&&window.cmOutClick)
       cmOutClick(this.dataset.site,{place:'artwork_modal',id:this.dataset.art,artist:this.dataset.artistName,level:'home'});
   });
   document.getElementById('aVisit').addEventListener('click',function(){
+    if(window.cmEvent&&this.dataset.site){
+      if(isExternal(this.dataset.site))cmEvent('external_click',{artist:this.dataset.artistName||'',destination:outKindJa(this.dataset.site)});
+      else if(/characters\//.test(this.dataset.site)){const pr=priceOfPage(this.dataset.site);cmEvent('purchase_click',pr?{work_id:this.dataset.art,price:pr.price}:{work_id:this.dataset.art});}
+    }
     if(this.dataset.site&&window.cmOutClick)
       cmOutClick(this.dataset.site,{place:'artwork_modal',id:this.dataset.art,artist:this.dataset.artistName,level:this.dataset.level||'work'});
+  });
+  // 詳細の中の、作家ページへのリンク・グッズのリンク
+  artOverlay.addEventListener('click',e=>{
+    if(!window.cmEvent||!e.target.closest)return;
+    if(e.target.closest('#aArtist a, #aArtistMore a'))cmEvent('artist_page_click',{artist:workArtist(curArt),source:'detail'});
+    const g=e.target.closest('#aGoods a');
+    if(g)cmEvent('purchase_click',{work_id:curArt,price:Number(g.dataset.price)||0});
   });
 
   // 作品カードの作家名→作家ページ(画像→作品詳細とは別の行き先。2026-10-03 指示書 §4)
@@ -1750,7 +1802,7 @@
     const sub=e.target.closest&&e.target.closest('.pin-sub'); if(!sub)return;
     const name=sub.textContent.trim(); if(!name)return;
     e.preventDefault();e.stopPropagation();
-    if(window.cmEvent)cmEvent('artist_name_click',{place:'pin',artist:name});
+    if(window.cmEvent){cmEvent('artist_name_click',{place:'pin',artist:name});cmEvent('artist_page_click',{artist:name,source:'list'});}
     location.href='./artist.html?a='+encodeURIComponent(name);
   },true);
   // 投稿ギャラリー作品の外部リンクは送客計測(/api/out)経由にする
