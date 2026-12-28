@@ -1735,7 +1735,7 @@
     setLikeLocal(id,on);
     paintLike(id);
     if(on&&btn){btn.classList.remove('pop');void btn.offsetWidth;btn.classList.add('pop');}
-    if(window.cmEvent)cmEvent('like_click',{source:source,work_id:id,artist:workArtist(id),state:on?'on':'off'});
+    if(window.cmEvent)cmEvent('like_click',{ui_source:source,work_id:id,artist:workArtist(id),state:on?'on':'off'});
     if(!job.sending)flushLike(id);
   }
   function flushLike(id){
@@ -1800,7 +1800,7 @@
   // 詳細の中の、作家ページへのリンク・グッズのリンク
   artOverlay.addEventListener('click',e=>{
     if(!window.cmEvent||!e.target.closest)return;
-    if(e.target.closest('#aArtist a, #aArtistMore a'))cmEvent('artist_page_click',{artist:workArtist(curArt),source:'detail'});
+    if(e.target.closest('#aArtist a, #aArtistMore a'))cmEvent('artist_page_click',{artist:workArtist(curArt),ui_source:'detail'});
     const g=e.target.closest('#aGoods a');
     if(g)cmEvent('purchase_click',{work_id:curArt,price:Number(g.dataset.price)||0});
     const b=e.target.closest('#aBuy');
@@ -1812,7 +1812,7 @@
     const sub=e.target.closest&&e.target.closest('.pin-sub'); if(!sub)return;
     const name=sub.textContent.trim(); if(!name)return;
     e.preventDefault();e.stopPropagation();
-    if(window.cmEvent){cmEvent('artist_name_click',{place:'pin',artist:name});cmEvent('artist_page_click',{artist:name,source:'list'});}
+    if(window.cmEvent){cmEvent('artist_name_click',{place:'pin',artist:name});cmEvent('artist_page_click',{artist:name,ui_source:'list'});}
     location.href='./artist.html?a='+encodeURIComponent(name);
   },true);
   // 投稿ギャラリー作品の外部リンクは送客計測(/api/out)経由にする
