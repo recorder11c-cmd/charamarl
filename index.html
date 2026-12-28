@@ -402,6 +402,8 @@
   /* 送客ボタン(主): 作品固有リンクがあればそれ、無ければ作家のホーム。黒で一番目立たせる(2026-10-03 指示書 §4) */
   .art-visit{display:block;text-align:center;background:#111;color:#fff;border-radius:26px;padding:14px;font-size:14px;font-weight:900;text-decoration:none;margin:10px 0 8px;transition:.18s;}
   .art-visit:hover{background:#333;}
+  .art-visit[hidden]{display:none;}
+  .art-visit.sub{background:#fff;color:#111;box-shadow:inset 0 0 0 1.5px #111;margin-top:0;}
   /* 副: 主が作品固有のときだけ、作家のホームを小さく */
   .art-home[hidden]{display:none;}
   .art-home{display:block;text-align:center;color:#555;font-size:12px;font-weight:800;text-decoration:underline;text-underline-offset:3px;margin:0 0 18px;}
@@ -890,6 +892,7 @@
     <div class="modal-info">
       <h2 id="aTitle"></h2>
       <div class="modal-creator" id="aArtist"></div>
+      <a class="art-visit" id="aBuy" hidden>グッズを見る・購入する →</a>
       <a class="art-visit" id="aVisit" href="#" target="_blank" rel="noopener">サイトにアクセス →</a>
       <a class="art-home" id="aHome" href="#" target="_blank" rel="noopener" hidden>作家の活動場所を見る ↗</a>
       <a class="art-home" id="aTap" target="_blank" rel="noopener" hidden>🎨 COLOR TAPで遊ぶ</a>
@@ -1559,6 +1562,11 @@
         av.dataset.site=home.home; av.dataset.level='home';
       }else{ av.style.display='none'; av.dataset.site=''; }
       av.dataset.art=curArt; av.dataset.artistName=who;
+      // 商品カードから開いたときは、買える場所を一番上のボタンにする（作家のサイトへのボタンは白抜きにして残す）
+      var ab=document.getElementById('aBuy'), pgOf=function(u){return String(u||'').replace(/^\.\//,'').split('?')[0];};
+      var showBuy=!!(curOpt.goods&&pgOf(curOpt.goods)!==pgOf(a.site));
+      ab.hidden=!showBuy; av.classList.toggle('sub',showBuy);
+      if(showBuy)ab.href=curOpt.goods; else ab.removeAttribute('href');
       // インタビュー記事（名義はCHARAMARL）は「作家の活動場所」を出さない。出すと CHARAMARL の note トップへ飛んでしまい、記事の作家の場所ではない（2026-10-27）
       var showHome=!!(a.site&&home&&home.home&&isG&&a.cat!=='INTERVIEW'&&home.home.replace(/\/$/,'')!==String(a.site).replace(/\/$/,'').split('?')[0]);
       ah.hidden=!showHome;
@@ -1795,6 +1803,8 @@
     if(e.target.closest('#aArtist a, #aArtistMore a'))cmEvent('artist_page_click',{artist:workArtist(curArt),source:'detail'});
     const g=e.target.closest('#aGoods a');
     if(g)cmEvent('purchase_click',{work_id:curArt,price:Number(g.dataset.price)||0});
+    const b=e.target.closest('#aBuy');
+    if(b){const pr=priceOfPage(b.getAttribute('href'));cmEvent('purchase_click',pr?{work_id:curArt,price:pr.price}:{work_id:curArt});}
   });
 
   // 作品カードの作家名→作家ページ(画像→作品詳細とは別の行き先。2026-10-03 指示書 §4)
