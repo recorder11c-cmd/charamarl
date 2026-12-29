@@ -540,7 +540,13 @@ def main():
             '各3,300円（税込・送料込）・受注生産。絵は切り取らず、そのままプリントします。')
     mosaic(works, 'img/og/p/canvas.jpg', (1200, 630), 10, 104, 10, head='キャンバスアート')
     mosaic(works, 'img/canvas/all_tile.jpg', (600, 500), 6, 94, 5)
-    render('characters/canvas.html', works + dino, 'キャンバスアート｜CHARAMARL', desc, 'img/og/p/canvas.jpg', 'キャンバスアート',
+    # 全員ぶんの売り場は、新しく足した作家さんを上に出す（品番のいちばん大きい絵を持つ作家から。作家の中の並びは表のまま）。
+    # スーさんはいちばん下のまま。作家ごとの売り場・リンクを貼ったとき出る絵・品番は変えない。
+    cv_no = lambda w: int(re.sub(r'\D', '', w['no']))
+    newest = {a: max(cv_no(w) for w in works if w['artist'] == a) for a in artists}
+    shown = [w for a in sorted(artists, key=lambda a: -newest[a]) for w in works if w['artist'] == a]
+    assert len(shown) == len(works)
+    render('characters/canvas.html', shown + dino, 'キャンバスアート｜CHARAMARL', desc, 'img/og/p/canvas.jpg', 'キャンバスアート',
            [f'{n_groups}組の作家', 'キャンバスアート', '100×100×37mm', f'{n_all}点', f'うち 旅する恐竜スーさん {len(dino)}種'],
            f'by {n_groups}組の作家',
            'CHARAMARLに並ぶ作家さんの絵を、木枠張りのミニキャンバスにしました。',
