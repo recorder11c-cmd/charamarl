@@ -65,7 +65,8 @@
   .user-menu a.um-note{color:#c4155a;font-weight:900;}
   .user-menu a,.user-menu button{display:block;width:100%;text-align:left;font-size:13px;font-weight:700;color:#333;padding:9px 12px;border-radius:9px;text-decoration:none;background:none;border:none;font-family:inherit;cursor:pointer;}
   .user-menu a:hover,.user-menu button:hover{background:#f5f5f5;}
-  @media(max-width:900px){ nav.main{display:none;} }
+  @media(max-width:1200px){ nav.main{gap:14px;} nav.main a{font-size:12px;} }
+  @media(max-width:1000px){ nav.main{display:none;} }
   /* スマホ: 検索欄が縮めず(min-width:auto)ヘッダーが402pxまで広がり横はみ出し(2026-10-03 計測・360/390幅)。縮められるようにし余白も詰める */
   .search{min-width:0;} .search input{min-width:0;}
   @media(max-width:480px){
@@ -447,11 +448,11 @@
     <nav class="main">
       <a href="#discover">キャラクター</a>
       <a href="#artist">アーティスト</a>
-      <a href="#discover">特集</a>
       <a href="#trending">ランキング</a>
       <a href="run.html">🎮 RUN</a>
       <a href="./characters/keyrings.html">🔑 アクキー</a>
       <a href="./characters/pins.html">📌 ピンズ</a>
+      <a href="./characters/canvas.html" onclick="if(window.cmEvent)cmEvent('click_canvas_entry',{from:'top_nav'})">🖼 キャンバス</a>
       <a href="#about">ABOUT</a>
     </nav>
     <div class="header-icons">
