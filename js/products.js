@@ -67,6 +67,7 @@ window.CM_PRODUCTS = [
   { id:"cv_crazy_ukiyoe_2", name:"SIN CRAZY UKIYOE Ⅱ キャンバス", creator:"CRAZY", price:3300, kind:'キャンバスアート', img:"./img/t/canvas/a/crazy_ukiyoe_2.webp", page:"./characters/canvas-crazy.html?w=crazy_ukiyoe_2&utm_source=charamarl_artist", gid:"gb581b21de425" },
   { id:"cv_puracteru_mini_astro_night", name:"mini Astro Night キャンバス", creator:"プラクテル", price:3300, kind:'キャンバスアート', img:"./img/t/canvas/a/puracteru_mini_astro_night.webp", page:"./characters/canvas-puracteru.html?w=puracteru_mini_astro_night&utm_source=charamarl_artist", gid:"g7d6f714ac7c4" },
   { id:"cv_puracteru_mini_cosmic_angel", name:"Mini Cosmic Angel キャンバス", creator:"プラクテル", price:3300, kind:'キャンバスアート', img:"./img/t/canvas/a/puracteru_mini_cosmic_angel.webp", page:"./characters/canvas-puracteru.html?w=puracteru_mini_cosmic_angel&utm_source=charamarl_artist", gid:"ge6cb8d251049" },
+  { id:"cv_izuna_i_got_you", name:"I GOT YOU! キャンバス", creator:"イズナ", price:3300, kind:'キャンバスアート', img:"./img/t/canvas/a/izuna_i_got_you.webp", page:"./characters/canvas-izuna.html?w=izuna_i_got_you&utm_source=charamarl_artist", gid:"g2ebb56253108" },
   // CANVAS ここまで
 ];
 

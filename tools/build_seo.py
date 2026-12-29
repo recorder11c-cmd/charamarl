@@ -268,7 +268,7 @@ ARTIST_OF = {'dinorenny': 'DinoRenny', 'maru': 'MARU_GMC', 'chui': 'ちゅい', 
              'chinchillo': 'チンチロ', 'kagechiyo': 'カゲチヨ',
              'hanna': 'ハンナ', 'cryptosuperheroes': 'CryptoSuperHeroes', 'utsuutsu': '恋するウツウツ',
              'akira': 'AKIRA', 'karuki': 'かるき', 'selfiebears': 'Selfie Bears', 'tosakamami': 'トサカマミ',
-             'puracteru': 'プラクテル'}
+             'puracteru': 'プラクテル', 'izuna': 'イズナ'}
 
 def products():
     """販売中の商品ページ。名前・価格・作家は**ページに書いてあるもの**を読む（ここで決めない）。"""
