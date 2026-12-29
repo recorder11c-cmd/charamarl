@@ -189,6 +189,7 @@
   .welcome .w-steps{display:flex;justify-content:center;gap:14px;margin-bottom:20px;}
   .welcome .w-step{flex:1;max-width:110px;background:#f7f7fa;border-radius:16px;padding:12px 6px;}
   .welcome .w-step .ic{font-size:24px;}
+  .welcome .w-step .ic.heart{color:#ff4d7d;}
   .welcome .w-step .tx{font-size:11px;font-weight:800;margin-top:6px;color:#444;}
   .welcome .w-btn{display:inline-block;background:var(--black);color:#fff;font-size:14px;font-weight:900;border:none;border-radius:26px;padding:14px 40px;cursor:pointer;transition:.2s;}
   .welcome .w-btn:hover{background:var(--purple);transform:translateY(-2px);}
@@ -859,13 +860,13 @@
 <!-- ようこそポップアップ(初回訪問のみ) -->
 <div class="welcome-overlay" id="welcomeOverlay">
   <div class="welcome">
-    <div class="w-ribbon">GRAND OPEN</div>
+    <div class="w-ribbon">WELCOME</div>
     <div class="w-logo"><span class="c1">CHARA</span><span class="c2">MARL</span></div>
     <h3>ようこそ、小さな市場へ🎪</h3>
     <p>キャラクターとアート作品が集まるボード型ギャラリー。<br><span id="wCount">23</span>組のアーティストがあなたを待っています。</p>
     <div class="w-steps">
       <div class="w-step"><div class="ic">👀</div><div class="tx">眺めて</div></div>
-      <div class="w-step"><div class="ic">♥</div><div class="tx">応援して</div></div>
+      <div class="w-step"><div class="ic heart">♥</div><div class="tx">応援して</div></div>
       <div class="w-step"><div class="ic">🎨</div><div class="tx">タップで遊ぶ</div></div>
     </div>
     <button class="w-btn" id="welcomeClose">作品を見る →</button>
