@@ -311,3 +311,31 @@ test('js/products.js の値段と、値段表が同じ', () => {
     for (const k of key) assert.equal(catalog.lookup(k) && catalog.lookup(k).price, price, pid + ' → ' + k);
   }
 });
+
+test('お年玉くじの番号：キャンバスが入っている注文のときだけ自動で当てる', async () => {
+  const key = require('../../characters/canvas.json')[0].key;
+  const canvas = { id: 'cv_' + key + '_canvas', price: 3300, quantity: 1 };
+  promoResult = { data: [{ id: 'promo_oty', expires_at: null }] };
+  for (const code of ['FUKUAB12CD34', 'OTOSHIDAMA300']) {
+    // キャンバス1点 → 当たる
+    let r = await post({ items: [canvas], coupon: code });
+    assert.equal(r.body.coupon_applied, true, code);
+    assert.deepEqual(calls.sessions[0].discounts, [{ promotion_code: 'promo_oty' }]);
+    assert.equal(calls.sessions[0].line_items[0].price_data.unit_amount, 3300);
+    // スーさんのキャンバス・ほかの商品と一緒 → 当たる
+    r = await post({ items: [{ id: 'dino_canvas_kyoto', price: 3300, quantity: 1 }, { id: 'pins_sue', price: 1800, quantity: 1 }], coupon: code });
+    assert.equal(r.body.coupon_applied, true, code);
+    // キャンバスが入っていない → 当てない（番号を探しにも行かない）
+    r = await post({ items: [{ id: 'pins_set_sue-mossun-putti-danna', price: 4400, quantity: 1 }], coupon: code });
+    assert.equal(r.body.coupon_applied, false, code);
+    assert.equal(calls.promo.length, 0);
+    assert.equal(calls.sessions[0].allow_promotion_codes, true);
+  }
+  // 形のちがう番号は当てない
+  for (const code of ['FUKUAB12', 'FUKUab12cd34', 'OTOSHIDAMA3000', 'FUKUAB12CD34 ']) {
+    const r = await post({ items: [canvas], coupon: code });
+    assert.equal(r.body.coupon_applied, false, code);
+    assert.equal(calls.promo.length, 0);
+  }
+  promoResult = { data: [] };
+});

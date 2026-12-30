@@ -123,6 +123,7 @@
 <script defer src="/_vercel/insights/script.js"></script>
 <script src="/js/ga.js"></script>
 <script src="/js/protect.js"></script>
+<script src="/js/otoshidama.js" data-bar=".char-hero"></script>
 </head>
 <body>
 <header>
@@ -315,9 +316,10 @@ document.getElementById('buyBtn').addEventListener('click', async function(){
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({ items: [w.d
         ? { id: DINO + '_' + w.d.k, name: DINO_NAME + ' ' + KIND + ' ' + dSuffix(w), price:PRICE, quantity:1, images:['https://charamarl.com/' + w.d.pic] }
-        : { id: 'cv_' + w.key + '_canvas', name: w.title + ' ' + KIND + ' ' + lineName(w), price:PRICE, quantity:1, images:['https://charamarl.com/' + w.img] }] }),
+        : { id: 'cv_' + w.key + '_canvas', name: w.title + ' ' + KIND + ' ' + lineName(w), price:PRICE, quantity:1, images:['https://charamarl.com/' + w.img] }], coupon: (window.cmOtoshidama && cmOtoshidama.coupon(true)) || null }),
     });
     const data = await res.json();
+    if (data.url && window.cmOtoshidama && !cmOtoshidama.okToGo(data)) { back(); return; }
     if (data.url) { window.location.href = data.url; }
     else { alert('エラー: ' + (data.error || '不明')); back(); }
   } catch (e) { alert('通信エラー'); back(); }

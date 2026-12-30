@@ -23,6 +23,16 @@
   const imgAbs = (char,color) => `${PROD_BASE}/img/colors_nobg/${char}_${color}.png`; // 決済用(公開HTTPS)
 
   function get(){ try { return JSON.parse(localStorage.getItem(KEY)||'[]'); } catch(e){ return []; } }
+  // お年玉くじのクーポン（2027年1月31日まで）。キャンバスアートが入っているときだけ、決済に渡す
+  const OTY_NG = 'お年玉クーポンを自動で使えませんでした（使用済み・期限切れなど）。\n割引なしの金額で進みますか？\n\n番号は、次の画面の「プロモーションコードを追加」に手で入れることもできます。';
+  function otyCoupon(cart){
+    try{
+      if(Date.now() >= Date.UTC(2027,0,31,15)) return null;
+      if(!cart.some(i => /^(cv_.+_canvas|dino_canvas_.+)$/.test(i.id))) return null;
+      const r = JSON.parse(localStorage.getItem('cm_otoshidama')||'null');
+      return r && r.code ? r.code : null;
+    }catch(e){ return null; }
+  }
   function save(c){ localStorage.setItem(KEY, JSON.stringify(c)); render(); }
 
   // --- カゴボタンを mount に設置 ---
@@ -109,10 +119,12 @@
     if(window.cmEvent)cmEvent('begin_checkout',{currency:'JPY',checkout_type:'cart',value:_val,items:_items});
     // 決済完了ページ(success.html)で purchase に金額と商品を載せるため、遷移前に控えておく
     try{ localStorage.setItem('cm_pending', JSON.stringify({value:_val, items:_items, type:'cart', ts:Date.now()})); }catch(e){}
+    const _cp=otyCoupon(cart);
     try{
       const res=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({ items: cart.map(i=>({ id:i.id, name:`${i.name} ${i.kind===undefined?'アクリルキーホルダー':i.kind} ${i.colorName}`.replace(/\s+/g,' ').trim(), price:i.price, quantity:i.qty, images:[i.img ? PROD_BASE+i.img : imgAbs(i.char,i.color)] })) })});
+        body:JSON.stringify({ items: cart.map(i=>({ id:i.id, name:`${i.name} ${i.kind===undefined?'アクリルキーホルダー':i.kind} ${i.colorName}`.replace(/\s+/g,' ').trim(), price:i.price, quantity:i.qty, images:[i.img ? PROD_BASE+i.img : imgAbs(i.char,i.color)] })), coupon:_cp })});
       const data=await res.json();
+      if(data.url && _cp && !data.coupon_applied && !confirm(OTY_NG)){ btn.textContent='まとめて購入する →'; btn.disabled=false; return; }
       if(data.url){ window.location.href=data.url; }
       else { alert('エラー: '+(data.error||'不明')); btn.textContent='まとめて購入する →'; btn.disabled=false; }
     }catch(e){ alert('通信エラー'); btn.textContent='まとめて購入する →'; btn.disabled=false; }

@@ -434,6 +434,7 @@
 <script src="/js/ga.js"></script>
 <script src="/js/products.js"></script>
 <script src="/js/like1000.js"></script>
+<script src="/js/otoshidama.js" data-auto="1"></script>
 <script src="/js/protect.js"></script>
 <script src="/js/works_legacy.js"></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "CHARAMARL", "alternateName": "キャラマール", "url": "https://charamarl.com/", "logo": "https://charamarl.com/img/icon-512.png", "sameAs": ["https://x.com/charamarl", "https://www.instagram.com/charamarlinfo", "https://note.com/charamarl"]}</script>
@@ -1595,6 +1596,7 @@
     const KEY='charamarl_welcomed';
     if(localStorage.getItem(KEY))return;
     if(new URLSearchParams(location.search).get('g'))return;
+    if(window.cmOtoshidama&&cmOtoshidama.willOpen())return;   // お年玉くじの窓が出るときは、ようこそは次の回に
     const ov=document.getElementById('welcomeOverlay');
     setTimeout(()=>ov.classList.add('open'),500);
     function close(){ov.classList.remove('open');localStorage.setItem(KEY,'1');}
