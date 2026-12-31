@@ -1319,6 +1319,8 @@
 
   // 通知ベル（サイトのお知らせ・最新未読は赤ドット）
   const NEWS_ALL=[
+    {d:'2027-01-08',u:'2027-01-31',t:'🎟 お年玉くじのクーポンは、1月31日（日）まで使えます',href:'./characters/canvas.html'},
+    {d:'2027-01-02',u:'2027-01-07',t:'🧧 お年玉くじ｜1月7日（木）まで。当たりはキャンバスアートを1点プレゼント、ハズレでも ¥300引きのクーポン。トップで引けます（おひとり1回）',href:'#otoshidama'},
     {d:'2026-12-28',t:'♡ 作品カードの右下に♡が付きました。一覧のまま、押すだけでいいねできます（ログイン不要）。もう一度押すと取り消せます',href:'#discover'},
     {d:'2026-12-28',t:'👆 作品の絵を押すと、すぐに詳細が開くようになりました。いいね・保存・シェアは、詳細のいちばん下にいつも出ています',href:'#discover'},
     {d:'2026-12-28',t:'🛒 グッズのカードを押すと、作品の詳細が開きます。いちばん上の「グッズを見る・購入する」から商品ページへ進めます',href:'#discover'},
@@ -1358,9 +1360,9 @@
     {d:'2026-07-11',t:'DinoRennyのアートギャラリー公開。♥いいね・🔖保存で応援できます',href:'#discover'},
     {d:'2026-07-01',t:'CHARAMARL プレオープン中。SUE / PUTTI / MOSSUN のアクキー販売中',href:'#discover'},
   ];
-  // 先の日付のお知らせは、その日（日本時間）が来てから出す
+  // 先の日付のお知らせは、その日（日本時間）が来てから出す。u があるものは、その日まで
   const NEWS_TODAY=new Date(Date.now()+9*3600*1000).toISOString().slice(0,10);
-  const NEWS=NEWS_ALL.filter(n=>n.d<=NEWS_TODAY);
+  const NEWS=NEWS_ALL.filter(n=>n.d<=NEWS_TODAY&&(!n.u||n.u>=NEWS_TODAY));
   const notiBtn=document.getElementById('notiBtn'),notiPanel=document.getElementById('notiPanel'),notiDot=document.getElementById('notiDot');
   const NOTI_SEEN='charamarl_noti_seen';
   const newest=NEWS[0].d;
@@ -1374,6 +1376,13 @@
     if(!notiPanel.hidden){localStorage.setItem(NOTI_SEEN,newest);notiDot.hidden=true;}
   });
   document.addEventListener('click',e=>{if(!notiPanel.hidden&&!notiPanel.contains(e.target))notiPanel.hidden=true;});
+  // 「お年玉くじ」のお知らせは、くじの窓をひらく（計測に入れない端末は見本）
+  document.getElementById('notiList').addEventListener('click',e=>{
+    const a=e.target.closest('a[href="#otoshidama"]');if(!a)return;
+    e.preventDefault();notiPanel.hidden=true;
+    if(localStorage.getItem('cm_internal')==='1'){location.href='/?otoshidama=kuji';return;}
+    if(window.cmOtoshidama)cmOtoshidama.open();
+  });
 
   // 並び替え（おすすめ順 / 人気順=いいね数）
   const sortBtn=document.getElementById('sortBtn'), sortMenu=document.getElementById('sortMenu');
