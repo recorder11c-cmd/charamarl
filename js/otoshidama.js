@@ -1,16 +1,15 @@
 // お年玉くじ（2027年1月2日〜1月7日）
 // 使い方:
 //   <script src="/js/otoshidama.js" data-auto="1"></script>       … 期間中、まだ引いていない人に窓を出す（トップ）
-//   <script src="/js/otoshidama.js" data-bar=".char-hero"></script> … クーポンを持っている人に、その要素の上へ帯を出す（キャンバスの売り場）
-//   <script src="/js/otoshidama.js" data-bar=".char-hero" data-kind="goods"></script> … ほかの商品の売り場（¥300引きの帯だけ出す）
-//   cmOtoshidama.coupon(true)  … 持っているクーポンの番号（無ければ null）。決済に渡す。キャンバスが入っていない注文は coupon(false)＝¥300引きだけ
+//   <script src="/js/otoshidama.js" data-bar=".char-hero"></script> … クーポンを持っている人に、その要素の上へ帯を出す（売り場）
+//   cmOtoshidama.coupon(true)  … 持っているクーポンの番号（無ければ null）。決済に渡す
 //   cmOtoshidama.okToGo(data)  … 決済の返事を見て、番号が自動で入らなかったときに確かめる
 //   ?otoshidama=kuji|win|lose  … 見本（サーバーには何も送らない・何も保存しない）
 (function(){
   var START=Date.UTC(2027,0,1,15), END=Date.UTC(2027,0,7,15), USE_BY=Date.UTC(2027,0,31,15);
   var KEY='cm_otoshidama', DKEY='cm_oty_d', SEEN='cm_oty_seen';
   var CANVAS_URL='/characters/canvas.html';
-  var me=document.currentScript, AUTO=!!(me&&me.dataset.auto), BAR=(me&&me.dataset.bar)||'', GOODS=!!(me&&me.dataset.kind==='goods');
+  var me=document.currentScript, AUTO=!!(me&&me.dataset.auto), BAR=(me&&me.dataset.bar)||'';
   var qs=new URLSearchParams(location.search);
   var PV=/^(kuji|win|lose)$/.test(qs.get('otoshidama')||'')?qs.get('otoshidama'):null;
   var SAMPLE={win:{result:'win',code:'FUKU見本見本',amount_off:3300},lose:{result:'lose',code:'OTOSHIDAMA300',amount_off:300}};
@@ -31,7 +30,7 @@
   }
   // いま使える番号を持っているか
   function held(){var r=load();return r&&r.code&&Date.now()<USE_BY?r:null;}
-  function coupon(hasCanvas){sent=null;var r=held();if(r&&r.result==='win'&&hasCanvas===false)r=null;sent=r?r.code:null;return sent;}
+  function coupon(hasCanvas){sent=null;if(hasCanvas===false)return null;var r=held();sent=r?r.code:null;return sent;}
   function okToGo(data){
     if(!sent||!data||data.coupon_applied)return true;
     return confirm('お年玉クーポンを自動で使えませんでした（使用済み・期限切れなど）。\n割引なしの金額で進みますか？\n\n番号は、次の画面の「プロモーションコードを追加」に手で入れることもできます。');
@@ -92,7 +91,7 @@
   }
 
   function notes(list){var ul=el('ul','oty-nt');list.forEach(function(t){ul.appendChild(el('li',null,t));});return ul;}
-  var COMMON=['使えるのは 2027年1月31日（日）まで','この端末・このブラウザで注文すると、番号は自動で入ります。ほかの端末で注文するときは、決済画面の「プロモーションコードを追加」に番号を入れてください'];
+  var COMMON=['使えるのは 2027年1月31日（日）まで','この端末・このブラウザで注文すると、番号は自動で入ります。ほかの端末で注文するときは、決済画面の「プロモーションコードを追加」に番号を入れてください','お届けは日本国内のみ。受注生産のため、ご注文から約2〜3週間でお届けします'];
 
   function close(){var ov=document.getElementById('otyOv');if(ov)ov.remove();if(!PV){try{localStorage.setItem(SEEN,today());}catch(e){}}chip();}
   function frame(){
@@ -119,7 +118,7 @@
     card.lastChild.style.whiteSpace='pre-line';
     var g=el('div','oty-gift');
     g.appendChild(el('div',null,'🎯 当たり：キャンバスアートを1点プレゼント（お好きな絵を選べます）'));
-    g.appendChild(el('div',null,'🎟 ハズレでも：お買いものが ¥300引きになるクーポン（全商品で使えます）'));
+    g.appendChild(el('div',null,'🎟 ハズレでも：キャンバスアートが ¥300引きになるクーポン'));
     card.appendChild(g);
     var b=el('button','oty-btn oty-go','くじを引く');b.type='button';card.appendChild(b);
     var msg=el('div','oty-p');msg.hidden=true;card.appendChild(msg);
@@ -158,7 +157,7 @@
       card.appendChild(el('div','oty-p','キャンバスアートを1点、プレゼントします。\nお好きな絵を選んでください。'));
     }else if(r.code){
       card.appendChild(el('div','oty-h','ざんねん、ハズレ…'));
-      card.appendChild(el('div','oty-p','でも、お年玉はあります。\nお買いものが ¥300引きになるクーポンをどうぞ。'));
+      card.appendChild(el('div','oty-p','でも、お年玉はあります。\nキャンバスアートが ¥300引きになるクーポンをどうぞ。'));
     }else{
       card.appendChild(el('div','oty-h','ざんねん、ハズレ…'));
       card.appendChild(el('div','oty-p','¥300引きのクーポンは、配り終えました。\n引いてくださって、ありがとうございます。'));
@@ -167,21 +166,15 @@
     if(r.code){
       var box=el('div','oty-code',win?'あなたの番号（1回だけ使えます）':'クーポンの番号');
       var code=el('strong',null,r.code);box.appendChild(code);card.appendChild(box);
-      var go=el('a','oty-btn oty-go',win?'絵を選びにいく →':'グッズを見る →');
-      go.href=win?CANVAS_URL:'/#discover';
-      go.addEventListener('click',function(e){
-        ev('otoshidama_cta',{result:r.result});
-        // トップにいるときは、窓をとじて「今買えるキャラクター」をひらく
-        var se=!win&&!PV&&document.getElementById('shopEntry');
-        if(se){e.preventDefault();close();se.click();}
-      });
+      var go=el('a','oty-btn oty-go',win?'絵を選びにいく →':'キャンバスアートを見る →');
+      go.href=CANVAS_URL;go.addEventListener('click',function(){ev('otoshidama_cta',{result:r.result});});
       if(PV)go.addEventListener('click',function(e){e.preventDefault();});
       card.appendChild(go);
       var cp=el('button','oty-btn oty-sub','番号をコピー');cp.type='button';
       cp.addEventListener('click',function(){copy(r.code,cp,code);});card.appendChild(cp);
       card.appendChild(notes(win
-        ?['絵を選んで「今すぐ購入」へ進むと、キャンバスアート1点ぶん（¥3,300）が引かれます'].concat(COMMON,['お届けは日本国内のみ。受注生産のため、ご注文から約2〜3週間でお届けします','番号は人に見せないでください（使えるのは1回だけです）'])
-        :['アクキー・ピンズ・キャンバスアートなど、どの商品にも使えます'].concat(COMMON,['お届けは日本国内のみです','クーポンは数にかぎりがあります（先着順）'])));
+        ?['絵を選んで「今すぐ購入」へ進むと、キャンバスアート1点ぶん（¥3,300）が引かれます'].concat(COMMON,['番号は人に見せないでください（使えるのは1回だけです）'])
+        :['キャンバスアート（¥3,300）のご注文で使えます'].concat(COMMON,['クーポンは数にかぎりがあります（先着順）'])));
     }
     ev('otoshidama_view',{screen:r.result});
   }
@@ -212,7 +205,6 @@
   function bar(){
     var r=(PV&&SAMPLE[PV])||held(),at=BAR&&document.querySelector(BAR);
     if(!r||!at)return;
-    if(GOODS&&(r.result==='win'||window.__cmCoupon))return;   // ほかの商品の売り場は ¥300引きだけ。べつのクーポンで来た人には出さない
     style();
     var d=el('div','oty-bar');
     if(r.result==='win'){

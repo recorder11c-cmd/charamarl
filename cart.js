@@ -23,15 +23,14 @@
   const imgAbs = (char,color) => `${PROD_BASE}/img/colors_nobg/${char}_${color}.png`; // 決済用(公開HTTPS)
 
   function get(){ try { return JSON.parse(localStorage.getItem(KEY)||'[]'); } catch(e){ return []; } }
-  // お年玉くじのクーポン（2027年1月31日まで）。¥300引きはどの商品にも、当たりはキャンバスアートが入っているときだけ、決済に渡す
+  // お年玉くじのクーポン（2027年1月31日まで）。キャンバスアートが入っているときだけ、決済に渡す
   const OTY_NG = 'お年玉クーポンを自動で使えませんでした（使用済み・期限切れなど）。\n割引なしの金額で進みますか？\n\n番号は、次の画面の「プロモーションコードを追加」に手で入れることもできます。';
   function otyCoupon(cart){
     try{
       if(Date.now() >= Date.UTC(2027,0,31,15)) return null;
+      if(!cart.some(i => /^(cv_.+_canvas|dino_canvas_.+)$/.test(i.id))) return null;
       const r = JSON.parse(localStorage.getItem('cm_otoshidama')||'null');
-      if(!r || !r.code) return null;
-      if(r.result === 'win' && !cart.some(i => /^(cv_.+_canvas|dino_canvas_.+)$/.test(i.id))) return null;
-      return r.code;
+      return r && r.code ? r.code : null;
     }catch(e){ return null; }
   }
   function save(c){ localStorage.setItem(KEY, JSON.stringify(c)); render(); }

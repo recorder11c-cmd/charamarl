@@ -77,7 +77,6 @@
 <script defer src="/_vercel/insights/script.js"></script>
 <script src="/js/ga.js"></script>
 <script src="/js/protect.js"></script>
-<script src="/js/otoshidama.js" data-bar=".char-hero" data-kind="goods"></script>
 </head>
 <body>
 <header>
@@ -149,10 +148,9 @@ async function checkout() {
       items:[{item_id:CHAR_ID+'_item', item_name:CHAR_NAME, character_id:CHAR_ID, price:PRICE, quantity:1}]})); }catch(e){}
     const res = await fetch('/api/checkout', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ items: [{ id:CHAR_ID+'_mono', name:`${CHAR_NAME} アクリルキーホルダー`, price:PRICE, quantity:1, images:[`https://charamarl.com${IMG_PUBLIC}`] }], coupon: (window.cmOtoshidama && cmOtoshidama.coupon(false)) || null }),
+      body: JSON.stringify({ items: [{ id:CHAR_ID+'_mono', name:`${CHAR_NAME} アクリルキーホルダー`, price:PRICE, quantity:1, images:[`https://charamarl.com${IMG_PUBLIC}`] }] }),
     });
     const data = await res.json();
-    if (data.url && window.cmOtoshidama && !cmOtoshidama.okToGo(data)) { btn.textContent='今すぐ購入 →'; btn.disabled=false; return; }
     if (data.url) { window.location.href = data.url; }
     else { alert('エラー: '+(data.error||'不明')); btn.textContent='今すぐ購入 →'; btn.disabled=false; }
   } catch(e) { alert('通信エラー'); btn.textContent='今すぐ購入 →'; btn.disabled=false; }

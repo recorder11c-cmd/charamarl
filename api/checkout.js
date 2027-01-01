@@ -18,10 +18,10 @@ module.exports = async (req, res) => {
 
   // スマートボールのゾロ目クーポン(ZORO****/QUAD****)が来たら、決済画面で自動適用する(コードを手で貼らなくてよい)
   //   Stripe では discounts と allow_promotion_codes は同時に使えない。見つからない/失効/最低額未満のときは手入力欄つきで作り直す
-  // お年玉くじの番号も同じ。¥300引き(OTOSHIDAMA300)はどの商品にも、当たり(FUKU********)はキャンバスアートが入っている注文のときだけ自動で当てる
+  // お年玉くじの番号(FUKU********/OTOSHIDAMA300)も同じ。こちらは、キャンバスアートが入っている注文のときだけ自動で当てる
   const cp = String(coupon || '');
   const hasCanvas = Array.isArray(items) && items.some(it => it && /^(cv_.+_canvas|dino_canvas_.+)$/.test(String(it.id)));
-  const cpCode = /^(ZORO|QUAD)[A-Z0-9]{4}$/.test(cp) || cp === 'OTOSHIDAMA300' || (hasCanvas && /^FUKU[A-Z0-9]{8}$/.test(cp)) ? cp : null;
+  const cpCode = /^(ZORO|QUAD)[A-Z0-9]{4}$/.test(cp) || (hasCanvas && /^(FUKU[A-Z0-9]{8}|OTOSHIDAMA300)$/.test(cp)) ? cp : null;
 
   // Origin が無いリクエストでも壊れないよう固定ベースURLをフォールバック
   const base = req.headers.origin || "https://charamarl.com";
