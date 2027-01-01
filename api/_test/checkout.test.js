@@ -312,7 +312,7 @@ test('js/products.js の値段と、値段表が同じ', () => {
   }
 });
 
-test('お年玉くじの番号：キャンバスが入っている注文のときだけ自動で当てる', async () => {
+test('お年玉くじの番号：¥300引きはどの注文にも、当たりはキャンバスが入っている注文のときだけ自動で当てる', async () => {
   const key = require('../../characters/canvas.json')[0].key;
   const canvas = { id: 'cv_' + key + '_canvas', price: 3300, quantity: 1 };
   promoResult = { data: [{ id: 'promo_oty', expires_at: null }] };
@@ -325,11 +325,18 @@ test('お年玉くじの番号：キャンバスが入っている注文のと�
     // スーさんのキャンバス・ほかの商品と一緒 → 当たる
     r = await post({ items: [{ id: 'dino_canvas_kyoto', price: 3300, quantity: 1 }, { id: 'pins_sue', price: 1800, quantity: 1 }], coupon: code });
     assert.equal(r.body.coupon_applied, true, code);
-    // キャンバスが入っていない → 当てない（番号を探しにも行かない）
-    r = await post({ items: [{ id: 'pins_set_sue-mossun-putti-danna', price: 4400, quantity: 1 }], coupon: code });
-    assert.equal(r.body.coupon_applied, false, code);
-    assert.equal(calls.promo.length, 0);
-    assert.equal(calls.sessions[0].allow_promotion_codes, true);
+    // キャンバスが入っていない → ¥300引きは当たる。当たりの番号は当てない（番号を探しにも行かない）
+    for (const items of [[{ id: 'pins_set_sue-mossun-putti-danna', price: 4400, quantity: 1 }], [{ id: 'sue_red', price: 1500, quantity: 1 }]]) {
+      r = await post({ items, coupon: code });
+      if (code === 'OTOSHIDAMA300') {
+        assert.equal(r.body.coupon_applied, true, code);
+        assert.deepEqual(calls.sessions[0].discounts, [{ promotion_code: 'promo_oty' }]);
+      } else {
+        assert.equal(r.body.coupon_applied, false, code);
+        assert.equal(calls.promo.length, 0);
+        assert.equal(calls.sessions[0].allow_promotion_codes, true);
+      }
+    }
   }
   // 形のちがう番号は当てない
   for (const code of ['FUKUAB12', 'FUKUab12cd34', 'OTOSHIDAMA3000', 'FUKUAB12CD34 ']) {

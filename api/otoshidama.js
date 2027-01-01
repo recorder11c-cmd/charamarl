@@ -2,7 +2,7 @@
 //   POST {action:'draw', d:<端末ID>} → くじを1回引く。同じ端末は、何度呼んでも最初の結果が返る（again:true）
 //     返り値 {state:'open', result:'win'|'lose', code, amount_off, expires:<ISO>}
 //       win  = キャンバスアート1点ぶん（¥3,300）が引かれる番号。1本ずつ別の番号・1回きり
-//       lose = ¥300引きの番号。全員同じ番号で、使える回数に上限がある（上限に届いたあとは code:null）
+//       lose = ¥300引きの番号。どの商品にも使える。全員同じ番号で、使える回数に上限がある（上限に届いたあとは code:null）
 //     期間の外は {state:'before'} / {state:'ended'}。同じ回線から引きすぎたときは {state:'limit'}
 //   GET ?summary（運営のみ）→ 日ごとの引いた数・当たりの数・番号が使われた数。端末ID・IP・番号は返さない
 //
@@ -20,7 +20,8 @@ const KEEP = 40 * 86400;                                 // 記録を持って�
 
 const WIN_TOTAL = 3, WIN_OFF = 3300;
 const LOSE_OFF = 300, LOSE_MAX = 100, LOSE_CODE = 'OTOSHIDAMA300';
-const MIN_AMOUNT = 3300;       // どちらの番号も、合計がこの額以上のときに使える
+const WIN_MIN = 3300;          // 当たりの番号は、合計がこの額以上のときに使える
+const LOSE_MIN = 0;            // ¥300引きの番号に要る合計額（0＝1点から使える）
 const IP_PER_DAY = 5;          // 同じ回線から1日に引ける回数
 
 const ALNUM = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -42,7 +43,7 @@ async function issueWin(stripe) {
   const coupon = await stripe.coupons.create({ amount_off: WIN_OFF, currency: 'jpy', duration: 'once', name: 'お年玉くじ 当たり キャンバスアート1点' });
   let promo = null;
   for (let i = 0; i < 3 && !promo; i++) {
-    try { promo = await stripe.promotionCodes.create({ promotion: { type: 'coupon', coupon: coupon.id }, code: 'FUKU' + randCode(8), max_redemptions: 1, expires_at: USE_BY, restrictions: { minimum_amount: MIN_AMOUNT, minimum_amount_currency: 'jpy' } }); }
+    try { promo = await stripe.promotionCodes.create({ promotion: { type: 'coupon', coupon: coupon.id }, code: 'FUKU' + randCode(8), max_redemptions: 1, expires_at: USE_BY, restrictions: { minimum_amount: WIN_MIN, minimum_amount_currency: 'jpy' } }); }
     catch (e) { if (i === 2) throw e; }
   }
   return promo;
@@ -55,7 +56,7 @@ async function loseReady(stripe) {
   let p = (await stripe.promotionCodes.list({ code: LOSE_CODE, limit: 1 })).data[0];
   if (!p) {
     const coupon = await stripe.coupons.create({ amount_off: LOSE_OFF, currency: 'jpy', duration: 'once', name: `お年玉くじ ¥${LOSE_OFF}引き` });
-    try { p = await stripe.promotionCodes.create({ promotion: { type: 'coupon', coupon: coupon.id }, code: LOSE_CODE, max_redemptions: LOSE_MAX, expires_at: USE_BY, restrictions: { minimum_amount: MIN_AMOUNT, minimum_amount_currency: 'jpy' } }); }
+    try { p = await stripe.promotionCodes.create({ promotion: { type: 'coupon', coupon: coupon.id }, code: LOSE_CODE, max_redemptions: LOSE_MAX, expires_at: USE_BY, ...(LOSE_MIN > 0 ? { restrictions: { minimum_amount: LOSE_MIN, minimum_amount_currency: 'jpy' } } : {}) }); }
     catch (_) { p = (await stripe.promotionCodes.list({ code: LOSE_CODE, limit: 1 })).data[0]; }   // 同時に作られていたら、そちらを使う
   }
   const ok = !!(p && p.active);

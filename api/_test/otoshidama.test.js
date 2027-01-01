@@ -101,7 +101,7 @@ test('当たりの時刻の前はハズレ。¥300引きの番号（全員同じ
   assert.equal(promos.length, 1);
   assert.equal(promos[0].max_redemptions, C.LOSE_MAX);
   assert.equal(promos[0].expires_at, C.USE_BY);
-  assert.deepEqual(promos[0].restrictions, { minimum_amount: 3300, minimum_amount_currency: 'jpy' });
+  assert.equal(promos[0].restrictions, undefined);   // ¥300引きは1点から・どの商品にも
   const r2 = await draw(dev(2), { ip: '203.0.113.2' });
   assert.equal(r2.body.code, C.LOSE_CODE);
   assert.equal(promos.length, 1, 'ハズレの番号は1本だけ作る');
