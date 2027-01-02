@@ -184,12 +184,12 @@ test('adminrename：2段階認証の設定も一緒に移る', async () => {
 test('out ?a=：表示名で来ても、持ち主の活動場所へ行く（数は持ち主の側）', async () => {
   await seed();
   const ua = { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1' };
-  const r = await call(out, { method: 'GET', query: { a: 'だんな🦆📷' }, headers: ua, url: '/api/out' });
+  const r = await call(out, { method: 'GET', query: { a: 'だんな🦆📷', c: '1' }, headers: ua, url: '/api/out' });   // c=1＝ページの上で押された印
   assert.equal(r.status, 302);
   assert.ok(r.location.startsWith('https://dannaphoto.example/'), r.location);
   assert.equal(S.get('out:home:赤猫かるま'), '4'); assert.equal(S.get('out:artist:赤猫かるま'), '13');
   assert.ok(!S.has('out:home:だんな🦆📷'));
-  const r2 = await call(out, { method: 'GET', query: { a: '赤猫かるま' }, headers: ua, url: '/api/out' });   // ログイン名で来たときは今までどおり
+  const r2 = await call(out, { method: 'GET', query: { a: '赤猫かるま', c: '1' }, headers: ua, url: '/api/out' });   // ログイン名で来たときは今までどおり
   assert.ok(r2.location.startsWith('https://dannaphoto.example/'));
   assert.equal(S.get('out:home:赤猫かるま'), '5');
   const r3 = await call(out, { method: 'GET', query: { a: 'だれでもない' }, headers: ua, url: '/api/out' });   // 登録の無い名前はトップへ
@@ -198,7 +198,7 @@ test('out ?a=：表示名で来ても、持ち主の活動場所へ行く（数�
   assert.equal(r4.location, 'https://charamarl.com/');
   S.set('artist:赤猫かるま', JSON.stringify({ home: 'https://old.examplehttps://dannaphoto.example/' }));          // つながった URL には送らない（数えない）
   for (const n of ['だんな🦆📷', '赤猫かるま']) {
-    const r5 = await call(out, { method: 'GET', query: { a: n }, headers: ua, url: '/api/out' });
+    const r5 = await call(out, { method: 'GET', query: { a: n, c: '1' }, headers: ua, url: '/api/out' });
     assert.equal(r5.location, 'https://charamarl.com/');
   }
   assert.equal(S.get('out:home:赤猫かるま'), '5');

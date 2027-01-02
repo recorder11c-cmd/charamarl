@@ -5,8 +5,10 @@
 //
 // 数えるのは「人が開いたとき」だけ（2026-12-17）。検索エンジンなどの巡回・リンクの下見・GET 以外は、行き先には送るが送客に数えない。
 //   それまでは開かれた回数をそのまま数えていたので、巡回が作品ページをたどるたびに +1 されていた。
-// 内わけ（日ごと・日本時間）は別の場所に持つ: outx:hum:d:{YYYYMMDD}（数えた）/ outx:mark:d:{…}（そのうち、ページの上で押された印つき）
-//   / outx:bot:d:{…}（数えなかった）/ outx:bot:total / outx:bot:ua（巡回の種類ごと）
+// 数えるのは「ページの上でボタンが押されたとき」だけ（2027-01-02）。押された印（c=1。js/ga.js が押した瞬間に付ける）の無いものは、
+//   行き先には送るが送客に数えない。名前の分からない巡回が、印の無いまま数に入っていたため。それまでの累計は引いていない。
+// 内わけ（日ごと・日本時間）は別の場所に持つ: outx:hum:d:{YYYYMMDD}（巡回ではなかった）/ outx:mark:d:{…}（そのうち、印つき＝送客に数えた）
+//   / outx:bot:d:{…}（巡回）/ outx:bot:total / outx:bot:ua（巡回の種類ごと）
 //   読む: GET /api/out?daily=1（運営だけ）
 
 const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -65,7 +67,7 @@ module.exports = async (req, res) => {
         keys.forEach((k, i) => { out[k.slice(4)] = Number(vals[i]) || 0; });
       }
       res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('X-Out-Rule', 'human-only');
+      res.setHeader('X-Out-Rule', 'marked-only');
       return res.status(200).json(out);
     }
 
@@ -90,6 +92,7 @@ module.exports = async (req, res) => {
       return res.status(200).json(o);
     }
     const bot = botKind(req), marked = String((req.query && req.query.c) || '') === '1';
+    const counted = !bot && marked; // 送客に数えるのは、巡回ではなく、押された印のあるものだけ
 
     // 管理用: 集計一覧 GET /api/out?stats=1&key=...
     if (req.query && req.query.stats) {
@@ -131,7 +134,7 @@ module.exports = async (req, res) => {
         } catch (e) {}
       }
       if (!okHome(home)) return res.redirect(302, 'https://charamarl.com/');
-      if (!bot) { try { await redis('INCR', `out:home:${key}`); await redis('INCR', `out:artist:${key}`); await redis('INCR', 'out:total'); } catch (e) {} }
+      if (counted) { try { await redis('INCR', `out:home:${key}`); await redis('INCR', `out:artist:${key}`); await redis('INCR', 'out:total'); } catch (e) {} }
       await tally(bot, marked);
       // Instagram / X はutmを読まないうえ、アプリのディープリンクが余計なクエリで崩れることがあるので付けない(2026-10-17)
       try { const u = new URL(home); if (!/(^|\.)(instagram\.com|x\.com|twitter\.com|threads\.net)$/.test(u.hostname) && !u.searchParams.has('utm_source')) { u.searchParams.set('utm_source', 'charamarl'); u.searchParams.set('utm_medium', 'referral'); } home = u.toString(); } catch (e) {}
@@ -147,8 +150,8 @@ module.exports = async (req, res) => {
     if (item.status !== 'approved' || !/^https?:\/\//.test(link)) {
       return res.redirect(302, 'https://charamarl.com/');
     }
-    // 計測(失敗してもリダイレクトは通す)。巡回は数えない
-    if (!bot) {
+    // 計測(失敗してもリダイレクトは通す)。巡回と、押された印の無いものは数えない
+    if (counted) {
       try {
         await redis('INCR', `out:${g}`);
         if (item.artistKey) await redis('INCR', `out:artist:${item.artistKey}`);
